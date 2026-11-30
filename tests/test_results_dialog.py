@@ -26,7 +26,9 @@ def test_results_dialog_success_shows_links(qtbot, monkeypatch):
     qtbot.addWidget(dialog)
 
     labels = dialog.findChildren(QLabel)
-    assert any('https://example.com' in label.text() for label in labels)
+    assert any(
+        label.text() == '<a href="https://example.com">https://example.com</a>' for label in labels
+    )
     assert any(label.openExternalLinks() for label in labels)
 
     copy_all = next(
@@ -34,7 +36,7 @@ def test_results_dialog_success_shows_links(qtbot, monkeypatch):
     )
     copy_all.click()
 
-    assert 'https://example.com' in captured['text']
+    assert captured['text'] == 'Twitter: https://example.com'
 
 
 def test_results_dialog_failure_shows_send_logs(qtbot):

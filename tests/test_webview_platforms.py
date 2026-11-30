@@ -8,53 +8,6 @@ from pathlib import Path
 from src.platforms.fansly import FanslyPlatform
 from src.platforms.fetlife import FetLifePlatform
 from src.platforms.onlyfans import OnlyFansPlatform
-from src.platforms.snapchat import SnapchatPlatform
-
-# ── Snapchat ────────────────────────────────────────────────────────
-
-
-def test_snapchat_platform_name():
-    p = SnapchatPlatform(account_id='snapchat_1', profile_name='rin')
-    assert p.get_platform_name() == 'Snapchat (rin)'
-
-
-def test_snapchat_platform_name_no_profile():
-    p = SnapchatPlatform(account_id='snapchat_1')
-    assert p.get_platform_name() == 'Snapchat'
-
-
-def test_snapchat_specs():
-    p = SnapchatPlatform(account_id='snapchat_1')
-    specs = p.get_specs()
-    assert specs.platform_name == 'Snapchat'
-    assert specs.api_type == 'webview'
-    assert specs.max_accounts == 2
-    assert specs.requires_user_confirm is True
-
-
-def test_snapchat_composer_url():
-    assert SnapchatPlatform.COMPOSER_URL == 'https://web.snapchat.com/'
-
-
-def test_snapchat_is_webview():
-    p = SnapchatPlatform(account_id='snapchat_1')
-    result = p.post('Hello')
-    assert result.success is False
-    assert result.error_code == 'WV-PREFILL-FAILED'
-
-
-def test_snapchat_does_not_restrict_webgl():
-    # WebGL and accelerated canvas are intentionally left enabled.
-    # Disabling them caused renderer ACCESS_VIOLATION crashes when the
-    # expired-session redirect landed on www.snapchat.com (marketing site),
-    # which uses GPU-heavy JavaScript.  The base class _configure_webview_page
-    # is a no-op, so Snapchat inherits the default (unrestricted) settings.
-    p = SnapchatPlatform(account_id='snapchat_1')
-    assert (
-        not hasattr(p, '_configure_webview_page')
-        or p._configure_webview_page.__func__
-        is SnapchatPlatform.__bases__[0]._configure_webview_page
-    )
 
 
 def _write_cookie(path: Path, host: str, name: str, expires_utc: int):
@@ -69,26 +22,6 @@ def _write_cookie(path: Path, host: str, name: str, expires_utc: int):
             (host, name, expires_utc),
         )
         conn.commit()
-
-
-def test_snapchat_session_requires_auth_cookie(monkeypatch, tmp_path):
-    import src.platforms.base_webview as base_webview
-
-    monkeypatch.setattr(base_webview, 'get_app_data_dir', lambda: tmp_path)
-    platform = SnapchatPlatform(account_id='snapchat_1')
-    cookie_path = tmp_path / 'webprofiles' / 'snapchat_1' / 'Cookies'
-
-    future_expiry = 20_000_000_000_000_000
-    _write_cookie(cookie_path, '.snapchat.com', '_ga', future_expiry)
-    assert platform.has_valid_session() is False
-
-    _write_cookie(
-        cookie_path,
-        'accounts.snapchat.com',
-        '__Host-sc-a-auth-session',
-        future_expiry,
-    )
-    assert platform.has_valid_session() is True
 
 
 # ── OnlyFans ────────────────────────────────────────────────────────
@@ -131,9 +64,8 @@ def test_onlyfans_login_is_import_only():
 def test_other_webview_platforms_keep_embedded_login():
     from src.platforms.fansly import FanslyPlatform
     from src.platforms.fetlife import FetLifePlatform
-    from src.platforms.snapchat import SnapchatPlatform
 
-    for platform_cls in (FanslyPlatform, FetLifePlatform, SnapchatPlatform):
+    for platform_cls in (FanslyPlatform, FetLifePlatform):
         specs = platform_cls(account_id='acct_1').get_specs()
         assert specs.supports_embedded_login is True, platform_cls.__name__
         assert specs.supports_session_import is False, platform_cls.__name__
@@ -924,48 +856,3 @@ def test_fetlife_build_result_confirmed_with_url():
     assert result.success is True
     assert result.post_url == 'https://fetlife.com/users/123/statuses/456'
     assert result.url_captured is True
-
-
-def test_snapchat_redirect_interception_terminates(monkeypatch):
-    """The www.snapchat.com/web interception must not navigate indefinitely.
-
-    Snapchat bounces the web app between web.snapchat.com and
-    www.snapchat.com/web. Each bounce re-enters _on_url_changed, which issues
-    another navigation, so an unbounded rewrite turns one page load into a
-    request loop — which Snapchat answers with HTTP 429.
-    """
-    import src.platforms.snapchat as snapchat_mod
-
-    loads: list[str] = []
-
-    class _View:
-        def load(self, url):
-            loads.append(url.toString())
-
-    class _ImmediateTimer:
-        @staticmethod
-        def singleShot(_delay, callback):  # noqa: N802
-            callback()
-
-    monkeypatch.setattr(snapchat_mod, 'QTimer', _ImmediateTimer)
-
-    platform = SnapchatPlatform(account_id='snapchat_1')
-    platform._view = _View()
-    monkeypatch.setattr(type(platform).__bases__[0], '_on_url_changed', lambda self, url: None)
-
-    # Replay the bounce Snapchat actually performs, following each navigation
-    # the platform requests, for far more rounds than a healthy flow needs.
-    from PyQt6.QtCore import QUrl
-
-    current = 'https://web.snapchat.com/'
-    for _ in range(12):
-        platform._on_url_changed(QUrl(current))
-        platform._on_url_changed(QUrl('https://www.snapchat.com/web/'))
-        if not loads:
-            break
-        current = loads[-1]
-
-    assert len(loads) < 6, (
-        f'redirect interception issued {len(loads)} navigations for one page load; '
-        f'it is looping: {loads[:6]}'
-    )

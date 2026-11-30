@@ -66,10 +66,8 @@ class SettingsDialog(QDialog):
         from src.platforms.fansly import FanslyPlatform
         from src.platforms.fetlife import FetLifePlatform
         from src.platforms.onlyfans import OnlyFansPlatform
-        from src.platforms.snapchat import SnapchatPlatform
 
         return {
-            'snapchat': SnapchatPlatform.COOKIE_DOMAINS,
             'onlyfans': OnlyFansPlatform.COOKIE_DOMAINS,
             'fansly': FanslyPlatform.COOKIE_DOMAINS,
             'fetlife': FetLifePlatform.COOKIE_DOMAINS,
@@ -1022,19 +1020,6 @@ class SettingsDialog(QDialog):
 
         layout.addWidget(log_group)
 
-        # Export test config
-        export_group = QGroupBox('Functional Tests')
-        export_layout = QVBoxLayout(export_group)
-        export_hint = QLabel(
-            '<i>Export all configured credentials as a .env file for functional tests.</i>'
-        )
-        export_hint.setWordWrap(True)
-        export_layout.addWidget(export_hint)
-        export_test_btn = QPushButton('Export Test Config')
-        export_test_btn.clicked.connect(self._export_test_config)
-        export_layout.addWidget(export_test_btn)
-        layout.addWidget(export_group)
-
         # Credential import
         import_group = QGroupBox('Credential Import')
         import_layout = QVBoxLayout(import_group)
@@ -1216,7 +1201,7 @@ class SettingsDialog(QDialog):
         for account_id, name_edit in self._webview_profile_edits.items():
             profile_name = name_edit.text().strip()
             if profile_name:
-                # Determine platform_id from account_id (e.g. "snapchat_1" -> "snapchat")
+                # Derive platform_id from an account ID such as "fetlife_1".
                 platform_id = account_id.rsplit('_', 1)[0]
                 self._auth_manager.add_account(
                     AccountConfig(
@@ -1562,112 +1547,6 @@ class SettingsDialog(QDialog):
                 f'Failed to write file: {e}',
             )
 
-    def _export_test_config(self) -> None:
-        get_logger().info('User selected Settings > Export Test Config')
-        lines: list[str] = []
-
-        # Twitter
-        app_creds = self._auth_manager.get_twitter_app_credentials() or {}
-        tw_creds = self._auth_manager.get_account_credentials('twitter_1') or {}
-        api_key = app_creds.get('api_key', '')
-        api_secret = app_creds.get('api_secret', '')
-        access_token = tw_creds.get('access_token', '')
-        access_token_secret = tw_creds.get('access_token_secret', '')
-        if api_key or access_token:
-            lines.append('# Twitter (OAuth 1.0a)')
-            lines.append(f'TWITTER_API_KEY={api_key}')
-            lines.append(f'TWITTER_API_SECRET={api_secret}')
-            lines.append(f'TWITTER_ACCESS_TOKEN={access_token}')
-            lines.append(f'TWITTER_ACCESS_TOKEN_SECRET={access_token_secret}')
-            lines.append('')
-
-        # Bluesky
-        bs_creds = self._auth_manager.get_bluesky_auth() or {}
-        if bs_creds.get('identifier'):
-            lines.append('# Bluesky')
-            lines.append(f'BLUESKY_IDENTIFIER={bs_creds.get("identifier", "")}')
-            lines.append(f'BLUESKY_APP_PASSWORD={bs_creds.get("app_password", "")}')
-            lines.append('')
-
-        # Instagram (Graph API)
-        ig_creds = self._auth_manager.get_account_credentials('meta_instagram_1') or {}
-        ig_access_token = ig_creds.get('access_token', '')
-        ig_account_id = ig_creds.get('user_id') or ig_creds.get('external_account_id', '')
-        if ig_access_token:
-            lines.append('# Instagram (Graph API — graph.instagram.com)')
-            lines.append(f'INSTAGRAM_ACCESS_TOKEN={ig_access_token}')
-            lines.append(f'INSTAGRAM_BUSINESS_ACCOUNT_ID={ig_account_id}')
-            lines.append('')
-
-        # Meta Threads (Graph API)
-        th_creds = self._auth_manager.get_account_credentials('meta_threads_1') or {}
-        th_access_token = th_creds.get('access_token', '')
-        th_user_id = th_creds.get('user_id', '')
-        if th_access_token:
-            lines.append('# Meta Threads (Graph API — graph.threads.net)')
-            lines.append(f'META_THREADS_ACCESS_TOKEN={th_access_token}')
-            lines.append(f'META_THREADS_USER_ID={th_user_id}')
-            lines.append('')
-
-        # Meta Facebook Page (Graph API)
-        fb_creds = self._auth_manager.get_account_credentials('meta_facebook_page_1') or {}
-        fb_page_token = fb_creds.get('page_access_token', '')
-        fb_page_id = fb_creds.get('page_id', '')
-        if fb_page_token:
-            lines.append('# Meta Facebook Page (Graph API — graph.facebook.com)')
-            lines.append(f'META_FACEBOOK_PAGE_ACCESS_TOKEN={fb_page_token}')
-            lines.append(f'META_FACEBOOK_PAGE_ID={fb_page_id}')
-            lines.append('')
-
-        # Meta AWS S3 media staging (shared by Instagram and Threads)
-        aws_creds = self._auth_manager.get_aws_media_staging_credentials()
-        if aws_creds:
-            lines.append(
-                '# Meta AWS S3 media staging (shared by Instagram and Threads for image/video/carousel posts)'
-            )
-            lines.append(f'META_AWS_ACCESS_KEY_ID={aws_creds.get("access_key_id", "")}')
-            lines.append(f'META_AWS_SECRET_ACCESS_KEY={aws_creds.get("secret_access_key", "")}')
-            lines.append(f'META_AWS_REGION={aws_creds.get("region", "us-west-2")}')
-            lines.append(f'META_AWS_BUCKET={aws_creds.get("media_staging_bucket", "")}')
-            lines.append('')
-
-        # WebView platforms — data directory
-        data_dir = str(get_app_data_dir())
-        lines.append('# WebView platforms — GaleFling data directory')
-        lines.append(f'GALEFLING_DATA_DIR={data_dir}')
-        lines.append('')
-
-        if len(lines) <= 3:
-            QMessageBox.information(
-                self,
-                'No Credentials',
-                'No credentials are configured to export.',
-            )
-            return
-
-        path, _ = QFileDialog.getSaveFileName(
-            self,
-            'Export Test Config',
-            '.env',
-            'Environment Files (*.env);;All Files (*)',
-        )
-        if not path:
-            return
-        try:
-            with open(path, 'w') as f:
-                f.write('\n'.join(lines))
-            QMessageBox.information(
-                self,
-                'Export Successful',
-                f'Test configuration exported to:\n{path}',
-            )
-        except OSError as e:
-            QMessageBox.warning(
-                self,
-                'Export Failed',
-                f'Failed to write file: {e}',
-            )
-
     def _logout_bluesky(self):
         self._auth_manager.clear_bluesky_auth()
         self._auth_manager.remove_account('bluesky_1')
@@ -1689,15 +1568,12 @@ class SettingsDialog(QDialog):
         from src.platforms.fansly import FanslyPlatform
         from src.platforms.fetlife import FetLifePlatform
         from src.platforms.onlyfans import OnlyFansPlatform
-        from src.platforms.snapchat import SnapchatPlatform
 
         profile_edit = self._webview_profile_edits.get(account_id)
         profile_name = profile_edit.text().strip() if profile_edit else ''
         account = self._auth_manager.get_account(account_id)
         if not profile_name and account:
             profile_name = account.profile_name
-        if platform_id == 'snapchat':
-            return SnapchatPlatform(account_id=account_id, profile_name=profile_name)
         if platform_id == 'onlyfans':
             return OnlyFansPlatform(account_id=account_id, profile_name=profile_name)
         if platform_id == 'fansly':

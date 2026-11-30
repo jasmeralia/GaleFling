@@ -74,15 +74,15 @@ def test_remove_account(fresh_auth_dir, monkeypatch):
     manager = AuthManager()
 
     account = AccountConfig(
-        platform_id='snapchat',
-        account_id='snapchat_1',
+        platform_id='fetlife',
+        account_id='fetlife_1',
         profile_name='snap_user',
     )
     manager.add_account(account)
-    assert manager.get_account('snapchat_1') is not None
+    assert manager.get_account('fetlife_1') is not None
 
-    manager.remove_account('snapchat_1')
-    assert manager.get_account('snapchat_1') is None
+    manager.remove_account('fetlife_1')
+    assert manager.get_account('fetlife_1') is None
 
 
 def test_get_accounts_for_platform(fresh_auth_dir, monkeypatch):

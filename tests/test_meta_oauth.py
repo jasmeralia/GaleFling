@@ -262,8 +262,8 @@ def test_exchange_code_facebook_uses_get(mock_get):
     result = flow.exchange_code('CODE_FB', 'http://localhost:8765/oauth/callback')
     assert result['access_token'] == 'SHORT_TOKEN'
     call_url = mock_get.call_args[0][0]
-    assert 'graph.facebook.com' in call_url
-    assert 'oauth/access_token' in call_url
+    assert urlparse(call_url).hostname == 'graph.facebook.com'
+    assert urlparse(call_url).path == '/v25.0/oauth/access_token'
 
 
 # ── MetaOAuthFlow.exchange_long_lived ─────────────────────────────────────────
@@ -282,7 +282,7 @@ def test_exchange_long_lived_threads(mock_get):
     result = flow.exchange_long_lived('SHORT_TOKEN')
     assert result['access_token'] == 'LONG_TOKEN'
     call_url = mock_get.call_args[0][0]
-    assert 'graph.threads.net' in call_url
+    assert urlparse(call_url).hostname == 'graph.threads.net'
     params = mock_get.call_args[1]['params']
     assert params['grant_type'] == 'th_exchange_token'
 
@@ -293,7 +293,7 @@ def test_exchange_long_lived_instagram(mock_get):
     result = flow.exchange_long_lived('SHORT')
     assert result['access_token'] == 'LONG_TOKEN'
     call_url = mock_get.call_args[0][0]
-    assert 'graph.instagram.com' in call_url
+    assert urlparse(call_url).hostname == 'graph.instagram.com'
     params = mock_get.call_args[1]['params']
     assert params['grant_type'] == 'ig_exchange_token'
 
@@ -381,7 +381,7 @@ def test_fetch_user_info_threads(mock_get):
     assert result['id'] == '12345'
     assert result['name'] == 'Test User'
     call_url = mock_get.call_args[0][0]
-    assert 'graph.threads.net' in call_url
+    assert urlparse(call_url).hostname == 'graph.threads.net'
     assert call_url.endswith('/me')
     params = mock_get.call_args[1]['params']
     assert params['access_token'] == 'ACCESS_TOKEN'
@@ -395,7 +395,7 @@ def test_fetch_user_info_instagram(mock_get):
     result = flow.fetch_user_info('IG_TOKEN')
     assert result['id'] == '12345'
     call_url = mock_get.call_args[0][0]
-    assert 'graph.instagram.com' in call_url
+    assert urlparse(call_url).hostname == 'graph.instagram.com'
     assert call_url.endswith('/me')
 
 
@@ -405,7 +405,7 @@ def test_fetch_user_info_facebook(mock_get):
     result = flow.fetch_user_info('FB_TOKEN')
     assert result['id'] == '12345'
     call_url = mock_get.call_args[0][0]
-    assert 'graph.facebook.com' in call_url
+    assert urlparse(call_url).hostname == 'graph.facebook.com'
     assert call_url.endswith('/me')
 
 

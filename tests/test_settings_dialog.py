@@ -447,8 +447,7 @@ def test_settings_dialog_has_grouped_sidebar_sections(qtbot, tmp_path, monkeypat
     ]
     assert 'Meta' not in sidebar_names  # split into its own per-platform pages
     assert sidebar_names.count('Instagram') == 1  # not duplicated by the webview-platform loop
-    # Snapchat, OnlyFans, and Fansly are all unavailable (paused), so none gets a section.
-    assert 'Snapchat' not in sidebar_names
+    # OnlyFans and Fansly are unavailable (paused), so neither gets a section.
     assert 'OnlyFans' not in sidebar_names
     assert 'Fansly' not in sidebar_names
     assert sidebar_names[8:] == ['FetLife', 'More', 'Advanced']
@@ -460,30 +459,30 @@ def test_settings_dialog_builds_webview_cookie_export_data(qtbot, tmp_path, monk
     config = _make_config(tmp_path, monkeypatch)
     auth = _make_auth(tmp_path, monkeypatch)
     auth.add_account(
-        AccountConfig(platform_id='snapchat', account_id='snapchat_1', profile_name='snap-user')
+        AccountConfig(platform_id='fetlife', account_id='fetlife_1', profile_name='fet-user')
     )
     monkeypatch.setattr('src.gui.settings_dialog.get_app_data_dir', lambda: tmp_path)
 
-    cookie_db = tmp_path / 'webprofiles' / 'snapchat_1' / 'Cookies'
+    cookie_db = tmp_path / 'webprofiles' / 'fetlife_1' / 'Cookies'
     _write_cookie_db(
         cookie_db,
         [
-            ('.snapchat.com', 'ssid', '/', 'abc', b'\x00\x01', 0, 1, 1, 0, 1, 2),
+            ('.fetlife.com', '_fl_sessionid', '/', 'abc', b'\x00\x01', 0, 1, 1, 0, 1, 2),
             ('.other.com', 'other', '/', 'zzz', b'', 0, 0, 0, 0, 1, 2),
         ],
     )
 
     dialog = SettingsDialog(config, auth)
     qtbot.addWidget(dialog)
-    data = dialog._build_webview_cookie_export_data('snapchat', PLATFORM_SPECS_MAP['snapchat'])
+    data = dialog._build_webview_cookie_export_data('fetlife', PLATFORM_SPECS_MAP['fetlife'])
 
-    assert data['platform_id'] == 'snapchat'
-    assert data['platform_name'] == 'Snapchat'
-    account_1 = next(a for a in data['accounts'] if a['account_id'] == 'snapchat_1')
+    assert data['platform_id'] == 'fetlife'
+    assert data['platform_name'] == 'FetLife'
+    account_1 = next(a for a in data['accounts'] if a['account_id'] == 'fetlife_1')
     assert account_1['cookie_db_exists'] is True
     assert account_1['cookie_count'] == 1
-    assert account_1['cookies'][0]['host_key'] == '.snapchat.com'
-    assert account_1['profile_name'] == 'snap-user'
+    assert account_1['cookies'][0]['host_key'] == '.fetlife.com'
+    assert account_1['profile_name'] == 'fet-user'
 
 
 def test_settings_dialog_export_webview_cookies_no_db_shows_notice(qtbot, tmp_path, monkeypatch):
@@ -525,8 +524,8 @@ def test_settings_dialog_webview_sections_show_login_and_reset_buttons(
         for btn in dialog.findChildren(QPushButton)
         if btn.text() == 'Import Session from auth.json...'
     ]
-    # FetLife has 1 account and is the only available webview platform; Snapchat,
-    # OnlyFans, and Fansly are all unavailable (paused) and contribute no section.
+    # FetLife is the only available webview platform; OnlyFans and Fansly are
+    # paused and contribute no section.
     # OnlyFans would offer no login button even if it did, since its login form
     # rejects embedded browsers; it would get a session-import button instead.
     assert len(open_buttons) == 1
@@ -557,11 +556,11 @@ def test_settings_dialog_open_webview_login_window(qtbot, tmp_path, monkeypatch)
 
     monkeypatch.setattr('src.gui.setup_wizard.WebViewLoginDialog', DummyLoginDialog)
 
-    dialog._open_webview_login_window('snapchat', 'snapchat_1')
+    dialog._open_webview_login_window('fetlife', 'fetlife_1')
 
     assert calls['opened'] is True
-    assert calls['platform_name'] == 'Snapchat'
-    assert calls['account_id'] == 'snapchat_1'
+    assert calls['platform_name'] == 'FetLife'
+    assert calls['account_id'] == 'fetlife_1'
 
 
 def test_settings_dialog_meta_sidebar_sections_exist(qtbot, tmp_path, monkeypatch):

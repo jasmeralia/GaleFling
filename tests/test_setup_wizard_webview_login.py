@@ -37,7 +37,7 @@ class _FakePlatform:
 
 def test_webview_login_dialog_detects_without_auto_close(qtbot):
     platform = _FakePlatform(detected=True)
-    dialog = WebViewLoginDialog(platform, 'Snapchat')
+    dialog = WebViewLoginDialog(platform, 'FetLife')
     qtbot.addWidget(dialog)
     dialog.show()
 
@@ -78,9 +78,9 @@ def test_webview_login_dialog_detects_from_cookie_event(qtbot):
 def test_webview_setup_page_detected_does_not_auto_advance(qtbot, monkeypatch):
     page = WebViewPlatformSetupPage(
         _DummyAuthManager(),
-        'snapchat',
-        'Snapchat',
-        'snapchat_1',
+        'fetlife',
+        'FetLife',
+        'fetlife_1',
     )
     qtbot.addWidget(page)
     page._profile_name.setText('tester')
@@ -122,9 +122,9 @@ def test_webview_setup_page_detected_does_not_auto_advance(qtbot, monkeypatch):
 def test_webview_setup_page_not_detected_uses_delayed_refresh(qtbot, monkeypatch):
     page = WebViewPlatformSetupPage(
         _DummyAuthManager(),
-        'snapchat',
-        'Snapchat',
-        'snapchat_1',
+        'fetlife',
+        'FetLife',
+        'fetlife_1',
     )
     qtbot.addWidget(page)
     page._profile_name.setText('tester')

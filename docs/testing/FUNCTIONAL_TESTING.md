@@ -1,5 +1,7 @@
 # Functional Testing
 
+> Snapchat support and its functional tests were removed from GaleFling. Older coverage notes later in this document may describe the retired implementation; they are historical and are not runnable guidance.
+
 Functional tests exercise real platform APIs with real credentials. They are **local-only** — never run in CI — because they require secrets and active test accounts.
 
 ## Quick Start (WSL / Linux)
@@ -72,8 +74,7 @@ session belongs to a different user.
 
 ### Running Tests on Windows
 
-Windows has full GPU access for WebView tests. Snapchat WebView tests are excluded
-from routine runs because the platform is disabled in the product.
+Windows has full GPU access for WebView tests.
 
 ```powershell
 # All functional tests in strict mode
@@ -85,9 +86,6 @@ $env:GALEFLING_STRICT_FUNCTIONAL = "1"
 
 # Mutating tests only (creates, updates, or deletes real posts)
 .venv\Scripts\python -m pytest tests\functional\ -m "functional and mutating" -v
-
-# Specific platform only
-.venv\Scripts\python -m pytest tests\functional\test_webview_snapchat.py -m functional -v
 
 # Media processing only (no credentials needed)
 .venv\Scripts\python -m pytest tests\functional\test_media_processing.py -m functional -v
@@ -172,7 +170,7 @@ Every functional test belongs to exactly one side-effect group:
   the same reason — a real external side effect (an email delivered) — even though it
   isn't a social-platform post.
 - `disabled_platform` marks functional tests for platforms disabled in the product
-  (currently Snapchat, OnlyFans, and Fansly — see their platform docs for why). These
+  (currently OnlyFans and Fansly — see their platform docs for why). These
   are **excluded** from `make test-functional*` and VM runs by default. Pass
   `--run-disabled-platforms` to include them locally.
 
@@ -281,10 +279,6 @@ WebView tests behave differently depending on the display environment:
 | **WSLg (DISPLAY=:0)** | All pass | All pass | Full | Text inject | Auth only |
 | **Offscreen (no display)** | All pass | All pass | Full | Text inject | Auth only |
 | **Xvfb (xvfb-run)** | All pass | All pass | Full | Text inject | Auth only |
-
-Snapchat WebView functional tests are disabled in the product and excluded from
-routine runs (`disabled_platform`). Media-processing tests for Snapchat
-image→video transforms still run — they exercise pipeline code, not the live app.
 
 The conftest detects whether a display is available and only falls back to offscreen mode when one isn't. You can override this by setting `QT_QPA_PLATFORM=offscreen` explicitly.
 
@@ -455,14 +449,6 @@ FETLIFE_PASSWORD=your-password
 - If the cookie has expired, the test logs in via `https://fetlife.com/login`
   automatically.
 
-#### Snapchat (WebView)
-```env
-SNAPCHAT_USERNAME=your-username-or-email
-SNAPCHAT_PASSWORD=your-password
-```
-- If the session cookie is still valid, the login flow is skipped.
-- If the cookie has expired, the test logs in automatically via `accounts.snapchat.com`.
-
 ### Skipping Unconfigured Platforms
 
 Tests automatically **skip** when their credentials are absent — you only need to configure the platforms you want to test. Running with no `.env` at all will skip all platform API and WebView tests (media processing tests still run).
@@ -477,7 +463,7 @@ Functional test modules follow a consistent naming scheme:
 | `test_meta_{platform}_post.py` | Meta Graph API | `test_meta_instagram_post.py`, `test_meta_threads_post.py`, `test_meta_facebook_page_post.py` |
 | `test_webview_{platform}.py` | WebView | `test_webview_onlyfans.py`, `test_webview_fansly.py` |
 | `test_media_processing.py` | Cross-platform media pipeline | (no credentials) |
-| `test_webview_sessions.py` | WebView session cookies | all four active WebView platforms |
+| `test_webview_sessions.py` | WebView session cookies | the active WebView platforms |
 
 ```
 tests/functional/
@@ -491,16 +477,11 @@ tests/functional/
 ├── test_meta_threads_post.py        # Threads Graph API: auth, text/image/video/carousel posts
 ├── test_meta_facebook_page_post.py  # Facebook Page API: auth, text/photo/video posts
 ├── test_media_processing.py         # Image/video processing (no credentials needed)
-├── test_webview_sessions.py         # WebView: session cookie validation (Snapchat, OnlyFans, Fansly, FetLife)
+├── test_webview_sessions.py         # WebView: session cookie validation (OnlyFans, Fansly, FetLife)
 ├── test_webview_fetlife.py          # FetLife: text/picture/video composer tests
 ├── test_webview_fansly.py           # Fansly: text injection tests
 ├── test_webview_onlyfans.py         # OnlyFans: session + composer click expansion
-└── test_webview_snapchat.py         # Snapchat WebView (disabled_platform — excluded by default)
 ```
-
-Snapchat WebView tests are tagged `disabled_platform` and excluded from `make
-test-functional*`. Pass `--run-disabled-platforms` to opt in. Media-processing
-Snapchat transforms in `test_media_processing.py` still run.
 
 ### Running one platform at a time
 
@@ -681,7 +662,7 @@ The tables above show what **is** tested. The gaps below map missing functional 
 > **OnlyFans and Fansly are disabled** (`available=False`, paused 2026-08-16 at Rin's
 > request — see `docs/platforms/ONLYFANS.md` / `docs/platforms/FANSLY.md`). Their
 > functional tests are `disabled_platform` and excluded from routine runs, same as
-> Snapchat below. The tables in this section describe coverage as it stood before the
+> the retired Snapchat suite. The tables in this section describe coverage as it stood before the
 > pause and are kept for reference; treat any "covered" cell for OnlyFans or Fansly as
 > historical, not current default behavior.
 
@@ -699,10 +680,6 @@ today. If mutating functional tests that exercise those controls fail because cl
 not reach the input, that failure should drive Phase 6 interaction tests — not standing
 OnlyFans checkbox coverage. See `docs/testing/WEBVIEW_TEST_PLAN.md` Phase 6.
 
-**Snapchat** — disabled in the product; WebView functional tests are retained but
-excluded from routine runs (`disabled_platform`). Image→video pipeline tests in
-`test_media_processing.py` still cover the processing code path.
-
 **Priority gaps to close next** (tracked in Odoo task #166):
 
 1. **FetLife media upload in the post flow** — `_attach_media()`, `_certify_upload_consent()` and `_inject_media_caption()` exist and are covered by mutating tests, but nothing calls them outside tests; wiring them into `_do_prefill()` is tracked separately.
@@ -718,8 +695,6 @@ excluded from routine runs (`disabled_platform`). Image→video pipeline tests i
 | Cookie database exists     | x        | x      | x       |
 | has_valid_session()        | x        | x      | x       |
 | Platform specs consistency | x        | x      | x       |
-
-Snapchat session tests exist but are `disabled_platform` (excluded from routine runs).
 
 ### WebView Platform Posting Tests
 
@@ -754,10 +729,6 @@ Snapchat session tests exist but are `disabled_platform` (excluded from routine 
 | Video validation (missing file)     | Twitter                       |
 | Video processing pipeline           | Twitter, Bluesky, Instagram   |
 | Duration preservation               | Twitter                       |
-| Snapchat image→video (crop)         | Snapchat                      |
-| Snapchat image→video (rotate)       | Snapchat                      |
-| Snapchat slideshow (crop)           | Snapchat                      |
-| Snapchat slideshow (rotate)         | Snapchat                      |
 
 ## CI Integration
 
@@ -888,12 +859,6 @@ Consequences for any test or platform code touching this form:
 
 ### OnlyFans composer not found
 The test attempts to click the compose area to expand the editor. If it still can't find the composer, the SPA may need full browser rendering. Run on Windows for the best chance of success.
-
-### Snapchat JS execution fails
-Snapchat is disabled in the product. WebView functional tests are excluded by default
-(`disabled_platform`). Pass `--run-disabled-platforms` only when working on a
-virtual-camera spike. Media-processing Snapchat transforms still run in
-`test_media_processing.py`.
 
 ### Tests pass on Windows but fail in WSL
 WebView platforms that depend on GPU rendering require native Windows. API-based platforms (Twitter, Bluesky, Meta APIs) and FetLife/Fansly work in both environments.

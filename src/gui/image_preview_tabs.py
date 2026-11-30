@@ -807,7 +807,6 @@ class ImagePreviewDialog(QDialog):
                 and _is_video(cached_list[0])
                 and all(not _is_video(path) for path in platform_media_paths)
             ):
-                # Snapchat-style single converted video should only render one attachment tab.
                 platform_media_paths = [platform_media_paths[0]]
                 cached_list = [cached_list[0]]
             attachment_tab_widget: QTabWidget | None = None

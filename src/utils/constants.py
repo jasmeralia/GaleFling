@@ -44,9 +44,9 @@ class PlatformSpecs:
     max_video_dimensions: tuple[int, int] | None = None
     max_video_file_size_mb: float | None = None
     max_video_duration_seconds: int | None = None
-    # Whether the platform supports image posts (False = video-only, e.g. Snapchat web)
+    # Whether the platform supports image posts.
     supports_images: bool = True
-    # Whether the platform ignores text (e.g. Snapchat web stories)
+    # Whether the platform ignores text.
     supports_text: bool = True
     # Whether text is still supported when media is attached.
     supports_text_with_media: bool = True
@@ -119,33 +119,6 @@ BLUESKY_SPECS = PlatformSpecs(
     max_video_file_size_mb=50.0,
     max_video_duration_seconds=60,
     max_media_attachments=4,
-)
-
-SNAPCHAT_SPECS = PlatformSpecs(
-    platform_name='Snapchat',
-    max_image_dimensions=(1080, 1920),
-    max_file_size_mb=5.0,
-    supported_formats=['JPEG', 'PNG'],
-    max_text_length=None,
-    platform_color='#FFFC00',
-    api_type='webview',
-    auth_method='session_cookie',
-    max_accounts=2,
-    requires_user_confirm=True,
-    supported_video_formats=['MP4'],
-    max_video_dimensions=(1080, 1920),
-    max_video_file_size_mb=50.0,
-    max_video_duration_seconds=60,
-    supports_images=False,
-    supports_text=False,
-    # Snapchat's web app exposes no upload control: posting is only possible by
-    # activating the in-page camera and capturing a live stream, which GaleFling
-    # cannot drive without a virtual camera device. See docs/platforms/SNAPCHAT.md.
-    available=False,
-    unavailable_reason=(
-        'Snapchat can only be posted to through its web camera, which GaleFling '
-        'cannot drive. Support is paused; no other platform is affected.'
-    ),
 )
 
 # GET https://onlyfans.com/api2/v2/init -> postMediaConfig (verified 2026-08-10)
@@ -296,7 +269,6 @@ META_FACEBOOK_PAGE_SPECS = PlatformSpecs(
 PLATFORM_SPECS_MAP: dict[str, PlatformSpecs] = {
     'twitter': TWITTER_SPECS,
     'bluesky': BLUESKY_SPECS,
-    'snapchat': SNAPCHAT_SPECS,
     'onlyfans': ONLYFANS_SPECS,
     'fansly': FANSLY_SPECS,
     'fetlife': FETLIFE_SPECS,

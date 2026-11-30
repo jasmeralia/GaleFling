@@ -32,7 +32,7 @@ On first launch, the app walks you through adding credentials for each platform.
 - **[Twitter Setup](docs/platforms/TWITTER.md)** — Developer portal setup, API keys, and PIN-based OAuth flow (up to 2 accounts).
 - **[Meta platforms (API)](docs/platforms/META_APPS.md)** — OAuth connect for [Threads](docs/platforms/THREADS.md), [Instagram](docs/platforms/INSTAGRAM.md), and [Facebook Page](docs/platforms/FACEBOOK.md). Image and video posts for Threads and Instagram are staged to S3 first.
 - **[Bluesky Setup](docs/platforms/BLUESKY.md)** — Enter your handle and an app password (create one at [bsky.app/settings/app-passwords](https://bsky.app/settings/app-passwords)). Supports up to 2 accounts.
-- **WebView platforms** — Log in via the embedded browser during setup. Session cookies are stored locally: [FetLife](docs/platforms/FETLIFE.md). Snapchat, OnlyFans, and Fansly are currently paused (not offered in the app) — see their docs ([Snapchat](docs/platforms/SNAPCHAT.md), [OnlyFans](docs/platforms/ONLYFANS.md), [Fansly](docs/platforms/FANSLY.md)) for why.
+- **WebView platforms** — Log in via the embedded browser during setup. Session cookies are stored locally: [FetLife](docs/platforms/FETLIFE.md).
 
 ## Using GaleFling
 
@@ -66,9 +66,7 @@ GaleFling handles images and videos with automatic per-platform processing:
 - **Videos:** MP4, MOV, AVI, MKV, WEBM — resized, trimmed, and re-encoded (H.264 + AAC) as needed.
 - **Automatic format conversion:** Static images are converted to a platform-supported format when needed (for example, WEBP can be converted to PNG/JPEG automatically).
 - **Format restrictions:** Platforms are only disabled when automatic conversion is not possible (for example, animated GIF support remains platform-specific).
-- **Video-only platforms:** Snapchat stories support video uploads. Static image attachments are auto-converted to MP4, and for multiple images you can choose `Use first image only` or `Create slideshow video` in the composer.
-- **Snapchat framing controls:** For Snapchat media that needs portrait reframing, choose `Crop to vertical` or `Rotate to vertical` in the composer.
-- **Text warnings:** Platforms that don't support text (e.g., Snapchat) show a warning if you've entered text.
+- **Text warnings:** Platforms that restrict text with media show a warning if you've entered text.
 - **Preview:** Click "Preview Media" to see how your image or video will look on each platform after processing.
 
 ### Posts Are Never Paywalled

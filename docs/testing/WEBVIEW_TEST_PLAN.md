@@ -1,5 +1,7 @@
 # WebView Functional Testing — Multi-Phase Plan
 
+> **Historical plan:** Snapchat platform code, media transforms, and functional tests were removed from GaleFling. Snapchat-specific procedures below are retained as investigation history only and cannot be run against the current code.
+
 **Status:** Phases 1 and 3 implemented; Phases 2 and 5 in progress; Phases 4, 6–7 not started
 **Created:** 2026-08-10
 **Last updated:** 2026-08-11 (OnlyFans auth + checkbox scope)

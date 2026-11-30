@@ -20,7 +20,7 @@ Install the release build from the installer (not from source). Use a clean Wind
 
 Have at least one active account available for each platform type: Twitter, Bluesky, Instagram, Threads, Facebook Page, and FetLife.
 
-Snapchat, OnlyFans, and Fansly are currently paused (`available=False`) and do not appear in the setup wizard, Settings, or the post composer — skip them in this checklist. See their platform docs for why.
+OnlyFans and Fansly are currently paused (`available=False`) and do not appear in the setup wizard, Settings, or the post composer — skip them in this checklist. See their platform docs for why.
 
 ---
 
@@ -44,7 +44,7 @@ Open Settings and navigate through each platform tab. Add a second account on a 
 
 ## 4. Composer — Text Behavior
 
-Open the composer with no accounts selected and attempt to post. Confirm the app blocks the action. Select accounts and attempt to post with no text and no media. Confirm appropriate blocking. Type text into the composer with a character-limited platform selected (Twitter at 280, Bluesky at 300, Threads at 500) and verify the counter appears and updates correctly. Type a long caption and verify that platforms with no text support (Snapchat) or text-with-media restrictions display appropriate warnings or disable correctly.
+Open the composer with no accounts selected and attempt to post. Confirm the app blocks the action. Select accounts and attempt to post with no text and no media. Confirm appropriate blocking. Type text into the composer with a character-limited platform selected (Twitter at 280, Bluesky at 300, Threads at 500) and verify the counter appears and updates correctly. Type a long caption and verify that text-with-media restrictions display appropriate warnings or disable correctly.
 
 ---
 
@@ -58,7 +58,6 @@ Attach a single image, then remove it and attach a different one. Attach multipl
 
 Attach the static WEBP image with Bluesky selected (Bluesky does not accept WEBP). Verify the app auto-converts it to JPEG and Bluesky remains enabled. Attach the animated GIF with platforms that do not support GIF selected and verify those platforms are disabled with a visible reason. Attach the unsupported video format and confirm that platforms requiring MP4 are restricted accordingly.
 
-For Snapchat specifically: attach a single static image and verify Snapchat remains available and the image is auto-converted to MP4 before submission. Then attach two or more images and verify Snapchat is disabled due to the attachment-count restriction.
 
 ---
 
@@ -122,7 +121,7 @@ Before signing off on a release, run at least one successful end-to-end post for
 - **Facebook Page** — text + image post
 - **FetLife** — WebView prefill, manual submit
 
-Snapchat, OnlyFans, and Fansly are paused and not reachable in the app — omit them from this matrix.
+OnlyFans and Fansly are paused and not reachable in the app — omit them from this matrix.
 
 ---
 

@@ -6,8 +6,6 @@ from src.core.config_manager import DEFAULT_CONFIG, ConfigManager
 def test_config_manager_loads_defaults(tmp_path, monkeypatch):
     monkeypatch.setattr('src.core.config_manager.get_app_data_dir', lambda: tmp_path)
     manager = ConfigManager()
-    assert manager.snapchat_landscape_mode == 'crop'
-    assert manager.snapchat_multi_image_mode == 'first'
     assert manager.preview_worker_count == 2
     assert manager.window_geometry == DEFAULT_CONFIG['window_geometry']
 
@@ -15,28 +13,22 @@ def test_config_manager_loads_defaults(tmp_path, monkeypatch):
 def test_config_manager_persists_changes(tmp_path, monkeypatch):
     monkeypatch.setattr('src.core.config_manager.get_app_data_dir', lambda: tmp_path)
     manager = ConfigManager()
-    manager.snapchat_landscape_mode = 'rotate'
-    manager.snapchat_multi_image_mode = 'slideshow'
     manager.preview_worker_count = 3
 
     path = tmp_path / 'app_config.json'
     assert path.exists()
 
     manager2 = ConfigManager()
-    assert manager2.snapchat_landscape_mode == 'rotate'
-    assert manager2.snapchat_multi_image_mode == 'slideshow'
     assert manager2.preview_worker_count == 3
 
 
 def test_config_manager_reset_to_defaults(tmp_path, monkeypatch):
     monkeypatch.setattr('src.core.config_manager.get_app_data_dir', lambda: tmp_path)
     manager = ConfigManager()
-    manager.snapchat_landscape_mode = 'rotate'
     manager.preview_worker_count = 4
 
     manager.reset_to_defaults()
 
-    assert manager.snapchat_landscape_mode == DEFAULT_CONFIG['snapchat_landscape_mode']
     assert manager.preview_worker_count == DEFAULT_CONFIG['preview_worker_count']
 
     # Verify persisted to disk
@@ -109,7 +101,7 @@ def test_fresh_install_detected_only_before_first_save(tmp_path, monkeypatch):
     assert manager.is_fresh_install is True
     assert manager.autostart_enabled is True
 
-    manager.snapchat_landscape_mode = 'rotate'  # any set() call persists to disk
+    manager.preview_worker_count = 1  # any set() call persists to disk
 
     reloaded = ConfigManager()
     assert reloaded.is_fresh_install is False

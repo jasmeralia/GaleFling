@@ -999,7 +999,8 @@ def test_profile_seeds_device_token_after_import(monkeypatch, tmp_path):
     source = seeded[0].sourceCode()
     assert 'bcTokenSha' in source
     assert session.x_bc in source
-    assert 'example.com' in source
+    assert 'hostname !== siteHost' in source
+    assert "hostname.endsWith('.' + siteHost)" in source
 
 
 def test_profile_without_import_has_no_token_script(monkeypatch, tmp_path):

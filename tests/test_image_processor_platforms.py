@@ -9,7 +9,6 @@ from src.utils.constants import (
     FETLIFE_SPECS,
     META_INSTAGRAM_API_SPECS,
     ONLYFANS_SPECS,
-    SNAPCHAT_SPECS,
 )
 
 
@@ -22,29 +21,12 @@ def large_image(tmp_path):
     return path
 
 
-@pytest.fixture
-def vertical_image(tmp_path):
-    """Create a vertical test image for Snapchat (1080x1920)."""
-    img = Image.new('RGB', (1080, 1920), color='green')
-    path = tmp_path / 'vertical.jpg'
-    img.save(path, 'JPEG')
-    return path
-
-
 def test_instagram_specs(large_image):
     """Test image processing for Instagram specs."""
     result = process_image(large_image, META_INSTAGRAM_API_SPECS)
     assert result.meets_requirements
     assert result.processed_size[0] <= META_INSTAGRAM_API_SPECS.max_image_dimensions[0]
     assert result.processed_size[1] <= META_INSTAGRAM_API_SPECS.max_image_dimensions[1]
-
-
-def test_snapchat_specs_vertical(vertical_image):
-    """Test Snapchat specs with vertical image."""
-    result = process_image(vertical_image, SNAPCHAT_SPECS)
-    assert result.meets_requirements
-    assert result.processed_size[0] <= SNAPCHAT_SPECS.max_image_dimensions[0]
-    assert result.processed_size[1] <= SNAPCHAT_SPECS.max_image_dimensions[1]
 
 
 def test_onlyfans_specs(large_image):
@@ -90,11 +72,6 @@ def test_onlyfans_accepts_webp(tmp_path):
 
     error = validate_image(path, ONLYFANS_SPECS)
     assert error is None
-
-
-def test_snapchat_no_text_length_limit():
-    """Test that Snapchat has no text length limit."""
-    assert SNAPCHAT_SPECS.max_text_length is None
 
 
 def test_fetlife_status_text_length_limit():

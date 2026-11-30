@@ -212,7 +212,9 @@ class BaseWebViewPlatform(BasePlatform):
         js = f"""
 (function () {{
     try {{
-        if (window.location.hostname.indexOf({host}) === -1) {{ return; }}
+        const siteHost = {host};
+        const hostname = window.location.hostname.toLowerCase();
+        if (hostname !== siteHost && !hostname.endsWith('.' + siteHost)) {{ return; }}
         window.localStorage.setItem('bcTokenSha', {json.dumps(token)});
     }} catch (e) {{ /* storage unavailable on this origin */ }}
 }})();

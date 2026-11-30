@@ -68,8 +68,6 @@ class _ConfigStub:
         self.auto_check_updates = False
         self.allow_prerelease_updates = False
         self.window_geometry = {'x': 0, 'y': 0, 'width': 800, 'height': 600}
-        self.snapchat_landscape_mode = 'crop'
-        self.snapchat_multi_image_mode = 'first'
         self.preview_worker_count = 2
         self.log_upload_endpoint = 'https://example.invalid'
         self.log_upload_enabled = True
@@ -198,9 +196,9 @@ def test_reset_configuration_destroys_webview_profiles(qtbot, monkeypatch, tmp_p
 
     # Create fake webprofile directories
     webprofiles_dir = tmp_path / 'webprofiles'
-    (webprofiles_dir / 'snapchat_1').mkdir(parents=True)
+    (webprofiles_dir / 'fetlife_1').mkdir(parents=True)
     (webprofiles_dir / 'onlyfans_1').mkdir(parents=True)
-    (webprofiles_dir / 'snapchat_1' / 'Cookies').write_bytes(b'fake')
+    (webprofiles_dir / 'fetlife_1' / 'Cookies').write_bytes(b'fake')
 
     evicted = []
     monkeypatch.setattr(
@@ -220,9 +218,9 @@ def test_reset_configuration_destroys_webview_profiles(qtbot, monkeypatch, tmp_p
 
     window._reset_configuration()
 
-    assert not (webprofiles_dir / 'snapchat_1').exists()
+    assert not (webprofiles_dir / 'fetlife_1').exists()
     assert not (webprofiles_dir / 'onlyfans_1').exists()
-    assert set(evicted) == {'snapchat_1', 'onlyfans_1'}
+    assert set(evicted) == {'fetlife_1', 'onlyfans_1'}
 
 
 def test_reset_configuration_works_without_webprofiles_dir(qtbot, monkeypatch, tmp_path):

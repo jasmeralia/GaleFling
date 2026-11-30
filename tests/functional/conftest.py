@@ -373,7 +373,7 @@ def pytest_addoption(parser) -> None:
         '--run-disabled-platforms',
         action='store_true',
         default=False,
-        help='Include functional tests for product-disabled platforms (e.g. Snapchat)',
+        help='Include functional tests for product-disabled platforms',
     )
     parser.addoption(
         LEAVE_ARTIFACTS_OPTION,
@@ -429,7 +429,7 @@ def pytest_collection_modifyitems(config, items) -> None:
     skip = pytest.mark.skip(
         reason=(
             'Platform disabled in the product; pass --run-disabled-platforms to include '
-            '(Snapchat, OnlyFans and Fansly WebView tests are retained for reference)'
+            '(OnlyFans and Fansly WebView tests are retained for reference)'
         )
     )
     for item in items:
@@ -682,12 +682,3 @@ def meta_facebook_credentials():
     if not all(creds.values()):
         pytest.skip('Meta Facebook Page credentials not configured')
     return RedactedCredentials(creds)
-
-
-@pytest.fixture
-def snapchat_credentials():
-    username = os.environ.get('SNAPCHAT_USERNAME')
-    password = os.environ.get('SNAPCHAT_PASSWORD')
-    if not username or not password:
-        pytest.skip('Snapchat credentials not configured')
-    return RedactedCredentials({'username': username, 'password': password})

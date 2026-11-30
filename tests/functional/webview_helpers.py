@@ -21,13 +21,11 @@ from src.platforms.base_webview import BaseWebViewPlatform
 from src.platforms.fansly import FanslyPlatform
 from src.platforms.fetlife import FetLifePlatform
 from src.platforms.onlyfans import OnlyFansPlatform
-from src.platforms.snapchat import SnapchatPlatform
 
 _PLATFORM_CLASSES: dict[str, type[BaseWebViewPlatform]] = {
     'onlyfans': OnlyFansPlatform,
     'fansly': FanslyPlatform,
     'fetlife': FetLifePlatform,
-    'snapchat': SnapchatPlatform,
 }
 
 # Non-zero while close_webview() is deliberately destroying a page.  The renderer
@@ -629,131 +627,3 @@ def login_fansly(page: QWebEnginePage, email: str, password: str) -> bool:
         """,
     )
     return bool(logged_in)
-
-
-def login_snapchat(page: QWebEnginePage, username: str, password: str) -> tuple[bool, str]:
-    """Attempt to log in to Snapchat via accounts.snapchat.com.
-
-    Snapchat uses a two-step form: email/username on step 1, password on step 2.
-    When a Snapchat session expires, web.snapchat.com redirects to accounts.snapchat.com.
-
-    Returns (success, reason) — reason is an empty string on success or a
-    diagnostic message on failure (does not contain credential values).
-    """
-    ok, final_url = load_page(page, 'https://accounts.snapchat.com/', timeout_ms=20000)
-    if not ok:
-        return False, f'accounts.snapchat.com load failed: {final_url}'
-
-    wait_ms(3000)
-
-    # Diagnose what's on the page before attempting the form
-    diag = run_js(
-        page,
-        """
-        (function() {
-            var inputs = Array.from(document.querySelectorAll('input'));
-            return {
-                url: window.location.href,
-                inputCount: inputs.length,
-                inputTypes: inputs.map(function(i) {
-                    return (i.type || 'text') + (i.name ? '[name=' + i.name + ']' : '');
-                }),
-                hasSubmit: !!document.querySelector('button[type="submit"]')
-            };
-        })();
-        """,
-    )
-    diag_summary = (
-        f'url={page.url().toString()} inputs={diag}' if isinstance(diag, dict) else f'diag={diag}'
-    )
-
-    # Step 1: fill email/username and submit.
-    # Snapchat uses input[name="accountIdentifier"]; also try common fallbacks.
-    # Note: input[type="text"] may not match elements without an explicit type attribute.
-    step1 = run_js(
-        page,
-        f"""
-        (function() {{
-            var usernameInput = document.querySelector(
-                'input[name="accountIdentifier"], input[name="username"], '
-                + 'input[name="email"], input[type="email"], '
-                + 'input[type="text"], input:not([type])'
-            );
-            if (!usernameInput) return {{found: false}};
-            usernameInput.focus();
-            document.execCommand('insertText', false, {json.dumps(username)});
-            usernameInput.dispatchEvent(new Event('input', {{bubbles: true}}));
-            var submitBtn = document.querySelector('button[type="submit"]');
-            if (submitBtn) submitBtn.click();
-            return {{found: true}};
-        }})();
-        """,
-    )
-    if not isinstance(step1, dict) or not step1.get('found'):
-        return False, f'step1 username field not found — {diag_summary}'
-
-    # Wait for the password step to appear
-    wait_ms(3000)
-
-    # Step 2: fill password and submit (second screen of the login flow).
-    # Snapchat may use type="text" for the password field (with a show/hide toggle),
-    # so also try text inputs that are not the accountIdentifier field.
-    step2 = run_js(
-        page,
-        f"""
-        (function() {{
-            var passwordInput = document.querySelector(
-                'input[type="password"], input[name="password"]'
-            );
-            if (!passwordInput) {{
-                // Fallback: find a text input that is not the accountIdentifier
-                var textInputs = Array.from(document.querySelectorAll(
-                    'input[type="text"], input:not([type])'
-                ));
-                passwordInput = textInputs.find(function(i) {{
-                    return i.name !== 'accountIdentifier';
-                }}) || null;
-            }}
-            if (!passwordInput) {{
-                var allInputs = Array.from(document.querySelectorAll('input'));
-                return {{
-                    found: false,
-                    inputCount: allInputs.length,
-                    inputTypes: allInputs.map(function(i) {{
-                        return (i.type || '') + (i.name ? '[name=' + i.name + ']' : '')
-                            + (i.placeholder ? '[ph=' + i.placeholder.substring(0, 20) + ']' : '');
-                    }})
-                }};
-            }}
-            passwordInput.focus();
-            document.execCommand('insertText', false, {json.dumps(password)});
-            passwordInput.dispatchEvent(new Event('input', {{bubbles: true}}));
-            var submitBtn = document.querySelector('button[type="submit"]');
-            if (submitBtn) submitBtn.click();
-            return {{found: true}};
-        }})();
-        """,
-    )
-    if not isinstance(step2, dict) or not step2.get('found'):
-        step2_diag = step2 if isinstance(step2, dict) else step2
-        return False, f'step2 password field not found — {step2_diag}'
-
-    # Wait for post-login to complete
-    wait_ms(10000)
-    current = page.url().toString()
-
-    # Accept both legacy and current Snapchat web-app hosts
-    if 'web.snapchat.com' in current:
-        return True, ''
-
-    # Snapchat now often redirects to www.snapchat.com/web/ (or /v2/welcome)
-    # after login.  Navigate to the stable web-app entry point (same strategy
-    # as SnapchatPlatform._on_url_changed).
-    if 'snapchat.com' in current:
-        ok2, nav_url = load_page(page, 'https://web.snapchat.com/', timeout_ms=15000)
-        wait_ms(3000)
-        current = page.url().toString()
-        if 'web.snapchat.com' in current or 'snapchat.com/web' in current:
-            return True, ''
-
-    return False, f'post-login URL is not Snapchat web app: {current}'

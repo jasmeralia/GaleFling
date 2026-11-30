@@ -200,20 +200,20 @@ def test_unavailable_platform_is_not_selectable(qtbot):
     """
     from src.utils.constants import PLATFORM_SPECS_MAP
 
-    assert PLATFORM_SPECS_MAP['snapchat'].available is False, 'guard for this test'
+    assert PLATFORM_SPECS_MAP['onlyfans'].available is False, 'guard for this test'
 
     sel = PlatformSelector()
     qtbot.addWidget(sel)
     sel.set_accounts(
         [
             AccountConfig('twitter', 'twitter_1', 'user1'),
-            AccountConfig('snapchat', 'snapchat_1', 'user2'),
+            AccountConfig('onlyfans', 'onlyfans_1', 'user2'),
         ]
     )
     assert 'twitter_1' in sel._checkboxes
-    assert 'snapchat_1' not in sel._checkboxes
+    assert 'onlyfans_1' not in sel._checkboxes
 
     sel.set_platform_enabled('twitter_1', True)
-    sel.set_platform_enabled('snapchat_1', True)
-    sel.set_selected(['twitter_1', 'snapchat_1'])
+    sel.set_platform_enabled('onlyfans_1', True)
+    sel.set_selected(['twitter_1', 'onlyfans_1'])
     assert sel.get_selected() == ['twitter_1']

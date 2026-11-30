@@ -12,7 +12,6 @@ from src.core.video_processor import (
     VideoInfo,
     _run_subprocess,
     convert_image_to_video,
-    convert_images_to_video_slideshow,
     extract_thumbnail,
     get_ffmpeg_path,
     get_ffmpeg_version,
@@ -20,7 +19,7 @@ from src.core.video_processor import (
     process_video,
     validate_video,
 )
-from src.utils.constants import BLUESKY_SPECS, ONLYFANS_SPECS, SNAPCHAT_SPECS, TWITTER_SPECS
+from src.utils.constants import BLUESKY_SPECS, ONLYFANS_SPECS, TWITTER_SPECS
 
 
 def _make_test_video(path: Path, width=320, height=240, duration=2, fps=10):
@@ -230,112 +229,6 @@ class TestProcessVideo:
         assert result.processed_info == info
         assert result.meets_requirements
 
-    def test_snapchat_landscape_crop_mode_uses_crop_filter(self, tmp_path, monkeypatch):
-        source = tmp_path / 'landscape.mp4'
-        source.write_bytes(b'video-bytes')
-        commands: list[list[str]] = []
-
-        source_info = VideoInfo(
-            width=640,
-            height=360,
-            duration_seconds=12.0,
-            codec='h264',
-            file_size=4 * 1024 * 1024,
-            format_name='mp4',
-        )
-        processed_info = VideoInfo(
-            width=202,
-            height=360,
-            duration_seconds=12.0,
-            codec='h264',
-            file_size=2 * 1024 * 1024,
-            format_name='mp4',
-        )
-
-        def fake_info(path: Path):
-            return source_info if path == source else processed_info
-
-        def fake_run(cmd: list[str], timeout: int):
-            commands.append(cmd)
-            Path(cmd[-1]).write_bytes(b'processed-bytes')
-            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='', stderr='')
-
-        monkeypatch.setattr('src.core.video_processor.get_video_info', fake_info)
-        monkeypatch.setattr('src.core.video_processor._run_subprocess', fake_run)
-
-        result = process_video(source, SNAPCHAT_SPECS, snapchat_landscape_mode='crop')
-
-        assert result.path != source
-        assert commands
-        vf = commands[0][commands[0].index('-vf') + 1]
-        assert 'crop=' in vf
-        assert 'transpose' not in vf
-
-    def test_snapchat_landscape_rotate_mode_uses_rotate_filter(self, tmp_path, monkeypatch):
-        source = tmp_path / 'landscape.mp4'
-        source.write_bytes(b'video-bytes')
-        commands: list[list[str]] = []
-
-        source_info = VideoInfo(
-            width=640,
-            height=360,
-            duration_seconds=12.0,
-            codec='h264',
-            file_size=4 * 1024 * 1024,
-            format_name='mp4',
-        )
-        processed_info = VideoInfo(
-            width=360,
-            height=640,
-            duration_seconds=12.0,
-            codec='h264',
-            file_size=2 * 1024 * 1024,
-            format_name='mp4',
-        )
-
-        def fake_info(path: Path):
-            return source_info if path == source else processed_info
-
-        def fake_run(cmd: list[str], timeout: int):
-            commands.append(cmd)
-            Path(cmd[-1]).write_bytes(b'processed-bytes')
-            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='', stderr='')
-
-        monkeypatch.setattr('src.core.video_processor.get_video_info', fake_info)
-        monkeypatch.setattr('src.core.video_processor._run_subprocess', fake_run)
-
-        result = process_video(source, SNAPCHAT_SPECS, snapchat_landscape_mode='rotate')
-
-        assert result.path != source
-        assert commands
-        vf = commands[0][commands[0].index('-vf') + 1]
-        assert 'transpose=1' in vf
-
-    def test_snapchat_vertical_source_skips_reencode(self, tmp_path, monkeypatch):
-        source = tmp_path / 'vertical.mp4'
-        source.write_bytes(b'video-bytes')
-        info = VideoInfo(
-            width=360,
-            height=640,
-            duration_seconds=15.0,
-            codec='h264',
-            file_size=3 * 1024 * 1024,
-            format_name='mp4',
-        )
-        monkeypatch.setattr('src.core.video_processor.get_video_info', lambda _path: info)
-        monkeypatch.setattr(
-            'src.core.video_processor._run_subprocess',
-            lambda *_args, **_kwargs: (_ for _ in ()).throw(
-                AssertionError('ffmpeg should not run for already-vertical Snapchat video')
-            ),
-        )
-
-        result = process_video(source, SNAPCHAT_SPECS, snapchat_landscape_mode='rotate')
-
-        assert result.path == source
-        assert result.processed_info == info
-        assert result.meets_requirements
-
 
 class TestExtractThumbnail:
     def test_extracts_first_frame(self, small_mp4):
@@ -378,116 +271,14 @@ class TestConvertImageToVideo:
         img = Image.new('RGB', (800, 1200), color='purple')
         img.save(image_path, 'PNG')
 
-        output = convert_image_to_video(image_path, SNAPCHAT_SPECS, duration_seconds=3)
+        output = convert_image_to_video(image_path, ONLYFANS_SPECS, duration_seconds=3)
         info = get_video_info(output)
 
         assert output.exists()
         assert output.suffix == '.mp4'
         assert info.duration_seconds >= 2.5
-        assert info.width <= SNAPCHAT_SPECS.max_video_dimensions[0]
-        assert info.height <= SNAPCHAT_SPECS.max_video_dimensions[1]
-
-    def test_snapchat_landscape_crop_mode_uses_crop_filter(self, tmp_path, monkeypatch):
-        image_path = tmp_path / 'landscape.png'
-        Image.new('RGB', (1600, 900), color='blue').save(image_path, 'PNG')
-        commands: list[list[str]] = []
-
-        monkeypatch.setattr('src.core.video_processor.get_ffmpeg_path', lambda: '/tmp/ffmpeg')
-
-        def fake_run(cmd: list[str], timeout: int):
-            commands.append(cmd)
-            Path(cmd[-1]).write_bytes(b'mp4')
-            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='', stderr='')
-
-        monkeypatch.setattr('src.core.video_processor._run_subprocess', fake_run)
-
-        output = convert_image_to_video(
-            image_path,
-            SNAPCHAT_SPECS,
-            duration_seconds=2,
-            snapchat_landscape_mode='crop',
-        )
-
-        assert output.exists()
-        assert commands
-        vf = commands[0][commands[0].index('-vf') + 1]
-        assert 'crop=' in vf
-        assert 'transpose=' not in vf
-
-    def test_snapchat_landscape_rotate_mode_uses_transpose_filter(self, tmp_path, monkeypatch):
-        image_path = tmp_path / 'landscape.png'
-        Image.new('RGB', (1600, 900), color='green').save(image_path, 'PNG')
-        commands: list[list[str]] = []
-
-        monkeypatch.setattr('src.core.video_processor.get_ffmpeg_path', lambda: '/tmp/ffmpeg')
-
-        def fake_run(cmd: list[str], timeout: int):
-            commands.append(cmd)
-            Path(cmd[-1]).write_bytes(b'mp4')
-            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='', stderr='')
-
-        monkeypatch.setattr('src.core.video_processor._run_subprocess', fake_run)
-
-        output = convert_image_to_video(
-            image_path,
-            SNAPCHAT_SPECS,
-            duration_seconds=2,
-            snapchat_landscape_mode='rotate',
-        )
-
-        assert output.exists()
-        assert commands
-        vf = commands[0][commands[0].index('-vf') + 1]
-        assert 'transpose=1' in vf
-
-
-class TestConvertImagesToVideoSlideshow:
-    def test_slideshow_conversion_uses_xfade_and_runs_post_processing(self, tmp_path, monkeypatch):
-        image_1 = tmp_path / 'img1.png'
-        image_2 = tmp_path / 'img2.png'
-        Image.new('RGB', (900, 1200), color='red').save(image_1, 'PNG')
-        Image.new('RGB', (900, 1200), color='yellow').save(image_2, 'PNG')
-
-        seen = {}
-        source_info = VideoInfo(
-            width=900,
-            height=1200,
-            duration_seconds=5.0,
-            codec='h264',
-            file_size=2 * 1024 * 1024,
-            format_name='mp4',
-        )
-
-        monkeypatch.setattr('src.core.video_processor.get_ffmpeg_path', lambda: '/tmp/ffmpeg')
-
-        def fake_run(cmd: list[str], timeout: int):
-            seen['cmd'] = cmd
-            Path(cmd[-1]).write_bytes(b'mp4')
-            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout='', stderr='')
-
-        def fake_process_video(path: Path, specs, progress_cb=None, snapchat_landscape_mode=None):
-            seen['processed_path'] = path
-            seen['mode'] = snapchat_landscape_mode
-            return video_processor.ProcessedVideo(
-                path=path,
-                original_info=source_info,
-                processed_info=source_info,
-                meets_requirements=True,
-            )
-
-        monkeypatch.setattr('src.core.video_processor._run_subprocess', fake_run)
-        monkeypatch.setattr('src.core.video_processor.process_video', fake_process_video)
-
-        output = convert_images_to_video_slideshow(
-            [image_1, image_2],
-            SNAPCHAT_SPECS,
-            snapchat_landscape_mode='rotate',
-        )
-
-        assert output.exists()
-        assert 'xfade=' in ' '.join(seen['cmd'])
-        assert seen['processed_path'] == output
-        assert seen['mode'] == 'rotate'
+        assert info.width <= ONLYFANS_SPECS.max_video_dimensions[0]
+        assert info.height <= ONLYFANS_SPECS.max_video_dimensions[1]
 
 
 class TestParseFrameRate:
@@ -623,44 +414,4 @@ class TestConvertImageToVideoEdgeCases:
         Image.new('RGB', (640, 480), color='purple').save(image_path, 'PNG')
 
         with pytest.raises(ValueError, match='duration_seconds must be greater than zero'):
-            convert_image_to_video(image_path, SNAPCHAT_SPECS, duration_seconds=0)
-
-
-class TestConvertImagesToVideoSlideshowEdgeCases:
-    def test_rejects_invalid_arguments(self):
-        with pytest.raises(ValueError, match='image_paths cannot be empty'):
-            convert_images_to_video_slideshow([], SNAPCHAT_SPECS)
-
-        with pytest.raises(ValueError, match='image_duration_seconds must be greater than zero'):
-            convert_images_to_video_slideshow(
-                [Path('a.png')], SNAPCHAT_SPECS, image_duration_seconds=0
-            )
-
-        with pytest.raises(ValueError, match='transition_seconds cannot be negative'):
-            convert_images_to_video_slideshow(
-                [Path('a.png')], SNAPCHAT_SPECS, transition_seconds=-1
-            )
-
-    def test_raises_when_source_dimensions_cannot_be_read(self, tmp_path):
-        bad_image = tmp_path / 'bad.png'
-        bad_image.write_bytes(b'not-an-image')
-
-        with pytest.raises(RuntimeError, match='Could not read slideshow source image dimensions'):
-            convert_images_to_video_slideshow([bad_image], SNAPCHAT_SPECS)
-
-    def test_raises_when_ffmpeg_fails(self, tmp_path, monkeypatch):
-        image_1 = tmp_path / 'img1.png'
-        image_2 = tmp_path / 'img2.png'
-        Image.new('RGB', (900, 1200), color='red').save(image_1, 'PNG')
-        Image.new('RGB', (900, 1200), color='yellow').save(image_2, 'PNG')
-
-        monkeypatch.setattr('src.core.video_processor.get_ffmpeg_path', lambda: '/tmp/ffmpeg')
-        monkeypatch.setattr(
-            'src.core.video_processor._run_subprocess',
-            lambda cmd, timeout: subprocess.CompletedProcess(
-                args=cmd, returncode=1, stdout='', stderr='boom'
-            ),
-        )
-
-        with pytest.raises(RuntimeError, match='ffmpeg exited with code 1'):
-            convert_images_to_video_slideshow([image_1, image_2], SNAPCHAT_SPECS)
+            convert_image_to_video(image_path, ONLYFANS_SPECS, duration_seconds=0)

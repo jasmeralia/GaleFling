@@ -799,16 +799,6 @@ class ImagePreviewDialog(QDialog):
             platform_tabs: list[ImagePreviewTab | VideoPreviewTab] = []
             cached_list = self._existing_paths.get(platform, [])
             platform_media_paths = list(self._media_paths)
-            if (
-                len(platform_media_paths) > 1
-                and len(cached_list) >= len(platform_media_paths)
-                and cached_list[0] is not None
-                and all(path == cached_list[0] for path in cached_list[: len(platform_media_paths)])
-                and _is_video(cached_list[0])
-                and all(not _is_video(path) for path in platform_media_paths)
-            ):
-                platform_media_paths = [platform_media_paths[0]]
-                cached_list = [cached_list[0]]
             attachment_tab_widget: QTabWidget | None = None
             use_attachment_tabs = len(platform_media_paths) > 1
             if use_attachment_tabs:

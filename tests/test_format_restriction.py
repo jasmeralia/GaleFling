@@ -1,10 +1,12 @@
 """Tests for media format platform restriction in PlatformSelector."""
 
+from dataclasses import replace
+
 import pytest
 
 from src.gui.platform_selector import PlatformSelector
 from src.utils import tokens
-from src.utils.constants import AccountConfig
+from src.utils.constants import PLATFORM_SPECS_MAP, TWITTER_SPECS, AccountConfig
 
 
 @pytest.fixture
@@ -192,28 +194,30 @@ class TestCountRestriction:
         assert 'fetlife_1' not in selected
 
 
-def test_unavailable_platform_is_not_selectable(qtbot):
+def test_synthetic_unavailable_platform_is_not_selectable(qtbot, monkeypatch):
     """A platform marked unavailable must not appear as a post target.
 
     Its specs stay resolvable so stored accounts and config still load, but a
     user must not be able to select it and queue a post that cannot succeed.
     """
-    from src.utils.constants import PLATFORM_SPECS_MAP
-
-    assert PLATFORM_SPECS_MAP['onlyfans'].available is False, 'guard for this test'
+    monkeypatch.setitem(
+        PLATFORM_SPECS_MAP,
+        'example',
+        replace(TWITTER_SPECS, platform_name='Example', available=False),
+    )
 
     sel = PlatformSelector()
     qtbot.addWidget(sel)
     sel.set_accounts(
         [
             AccountConfig('twitter', 'twitter_1', 'user1'),
-            AccountConfig('onlyfans', 'onlyfans_1', 'user2'),
+            AccountConfig('example', 'example_1', 'user2'),
         ]
     )
     assert 'twitter_1' in sel._checkboxes
-    assert 'onlyfans_1' not in sel._checkboxes
+    assert 'example_1' not in sel._checkboxes
 
     sel.set_platform_enabled('twitter_1', True)
-    sel.set_platform_enabled('onlyfans_1', True)
-    sel.set_selected(['twitter_1', 'onlyfans_1'])
+    sel.set_platform_enabled('example_1', True)
+    sel.set_selected(['twitter_1', 'example_1'])
     assert sel.get_selected() == ['twitter_1']

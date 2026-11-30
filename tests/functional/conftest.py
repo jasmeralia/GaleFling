@@ -165,17 +165,6 @@ def ensure_onlyfans_session(data_dir) -> str:
         )
 
 
-def skip_if_no_cookie_dbs(data_dir, account_ids: list[str], platform_name: str) -> list[str]:
-    """Return account IDs with cookie databases; skip if none are present."""
-    from pathlib import Path
-
-    root = Path(data_dir) / 'webprofiles'
-    found = [account_id for account_id in account_ids if (root / account_id / 'Cookies').is_file()]
-    if not found:
-        pytest.skip(f'No {platform_name} cookie databases found')
-    return found
-
-
 class _RendererCrashMonitor:
     """Record renderer terminations from every WebEngine page seen by a test."""
 

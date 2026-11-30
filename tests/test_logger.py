@@ -76,8 +76,7 @@ def test_redact_credentials_keeps_surrounding_context():
     redacted = redact_credentials(
         'ConnectionError: GET https://graph.threads.net/v1.0/me?access_token=EAAsecret123'
     )
-    assert 'ConnectionError' in redacted
-    assert 'EAAsecret123' not in redacted
+    assert redacted == 'ConnectionError: GET https://graph.threads.net/v1.0/me?access_token=***'
 
 
 def test_redact_credentials_accepts_non_strings():

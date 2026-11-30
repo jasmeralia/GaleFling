@@ -33,4 +33,4 @@ reframing controls.
 Composer + platform selector show dynamic notices for:
 - unsupported format
 - attachment-count limits
-- video-only platform constraints
+- platform image or video capability limits

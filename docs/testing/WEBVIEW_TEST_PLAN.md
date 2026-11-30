@@ -78,8 +78,8 @@ determine whether the WebView2 migration is still necessary before anyone starts
 ### Background
 
 `pytest.skip` appears ~20 times across `tests/functional/test_webview_*.py` for
-conditions that are defects, not environment gaps. The worst case is
-`test_webview_snapchat.py::test_video_upload_accessible`: a renderer crash makes
+conditions that are defects, not environment gaps. The worst case was the now-removed
+Snapchat video-upload probe: a renderer crash makes
 `run_js` return `None`, which is caught and reported as
 `pytest.skip('JS execution unavailable — needs real display with WebGL')`.
 **The blocker in issue #1 currently classifies itself as an environment limitation and
@@ -103,7 +103,8 @@ marker already deselects every one of these tests.
 3. `tests/functional/conftest.py` — add an autouse fixture that registers a
    `renderProcessTerminated` handler and fails any test whose renderer died,
    regardless of what else the test asserted.
-4. Convert every non-credential skip in `test_webview_{snapchat,onlyfans,fansly,fetlife,sessions}.py`
+4. Convert every non-credential skip in the retained
+   `test_webview_{onlyfans,fansly,fetlife,sessions}.py` modules
    to `fail_or_skip`. **Leave the credential fixtures alone** — absent credentials
    remain a legitimate skip.
 5. `docs/testing/FUNCTIONAL_TESTING.md` — document strict mode and the new targets.
@@ -219,22 +220,15 @@ issue #1 may itself be loop-shaped rather than a Chromium fault.
 
 1. Re-run against the **fixed platform path** and confirm the app renders without a 429.
    Until that passes, nothing downstream is measuring Chromium.
-2. Run with a **live session** — the logged-out probe is not a valid test, because
-   Snapchat bounces logged-out users away from the crashing bundle. `GALEFLING_DATA_DIR`
-   no longer needs setting; the suite resolves the platform's own profile directory:
-   ```bash
-   GALEFLING_STRICT_FUNCTIONAL=1 ./scripts/run-with-desktop-session.sh \
-     .venv/bin/python -m pytest tests/functional/test_webview_snapchat.py -m functional -v
-   ```
-3. Drive the full SSO flow via `login_snapchat` in `tests/functional/webview_helpers.py`
-   so the `web.snapchat.com/#ticket=<token>` redirect executes — that is the path that
-   crash-looped 82 times in the recorded session.
-4. Instrument `renderProcessTerminated` with status, exit code, URL, and time since
+2. The Snapchat-specific authenticated rerun and `login_snapchat` helper described in
+   earlier revisions are archived history; Snapchat support and its functional tests
+   have since been removed, so those steps are no longer runnable.
+3. Instrument `renderProcessTerminated` with status, exit code, URL, and time since
    `loadFinished`. The historical signature is `STATUS_ACCESS_VIOLATION` /
    `-1073741819` at ~1200 ms (variance < 20 ms).
-5. Repeat ≥10 cycles — the original was highly reproducible, so a single clean run
+4. Repeat ≥10 cycles — the original was highly reproducible, so a single clean run
    proves little. Space the cycles: rapid repetition is what triggered the 429s above.
-6. Record the result in this document and on issue #1.
+5. Record the result in this document and on issue #1.
 
 > **Rate limiting is a real constraint on this phase.** Snapchat throttles per session
 > or account, and a throttled response is served *from the web-app URL* with an HTTP

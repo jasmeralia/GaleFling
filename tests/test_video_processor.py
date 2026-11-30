@@ -5,13 +5,11 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from PIL import Image
 
 import src.core.video_processor as video_processor
 from src.core.video_processor import (
     VideoInfo,
     _run_subprocess,
-    convert_image_to_video,
     extract_thumbnail,
     get_ffmpeg_path,
     get_ffmpeg_version,
@@ -265,22 +263,6 @@ class TestExtractThumbnail:
         assert created and not created[0].exists()
 
 
-class TestConvertImageToVideo:
-    def test_static_image_converts_to_mp4(self, tmp_path):
-        image_path = tmp_path / 'still.png'
-        img = Image.new('RGB', (800, 1200), color='purple')
-        img.save(image_path, 'PNG')
-
-        output = convert_image_to_video(image_path, ONLYFANS_SPECS, duration_seconds=3)
-        info = get_video_info(output)
-
-        assert output.exists()
-        assert output.suffix == '.mp4'
-        assert info.duration_seconds >= 2.5
-        assert info.width <= ONLYFANS_SPECS.max_video_dimensions[0]
-        assert info.height <= ONLYFANS_SPECS.max_video_dimensions[1]
-
-
 class TestParseFrameRate:
     def test_handles_fraction_and_float(self):
         assert video_processor._parse_frame_rate('30000/1001') == pytest.approx(29.97003, rel=1e-4)
@@ -406,12 +388,3 @@ class TestValidateVideoEdgeCases:
         )
         monkeypatch.setattr('src.core.video_processor.get_video_info', lambda _path: large_info)
         assert validate_video(video, TWITTER_SPECS) == 'VID-TOO-LARGE'
-
-
-class TestConvertImageToVideoEdgeCases:
-    def test_raises_for_non_positive_duration(self, tmp_path):
-        image_path = tmp_path / 'still.png'
-        Image.new('RGB', (640, 480), color='purple').save(image_path, 'PNG')
-
-        with pytest.raises(ValueError, match='duration_seconds must be greater than zero'):
-            convert_image_to_video(image_path, ONLYFANS_SPECS, duration_seconds=0)

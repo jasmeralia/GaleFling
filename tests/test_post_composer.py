@@ -38,8 +38,13 @@ def test_schedule_and_emoji_buttons_are_30px_and_schedule_emits(composer, qtbot)
 
 
 class TestTextWarning:
-    def test_no_warning_without_text(self, composer):
-        """No warning shown when text is empty."""
+    def test_no_warning_without_text(self, composer, monkeypatch):
+        """A no-text platform shows no warning when the composer is empty."""
+        monkeypatch.setitem(
+            PLATFORM_SPECS_MAP,
+            'fetlife',
+            dataclasses.replace(PLATFORM_SPECS_MAP['fetlife'], supports_text=False),
+        )
         composer.set_platform_state(selected=['fetlife_1'], enabled=['fetlife_1'])
         assert composer._text_warning.isHidden()
 

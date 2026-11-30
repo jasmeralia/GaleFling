@@ -60,7 +60,7 @@ class DummyAuthManager:
                 AccountConfig(
                     platform_id='fetlife',
                     account_id='fetlife_1',
-                    profile_name='snap-user',
+                    profile_name='fet-user',
                 )
             )
         return accounts
@@ -937,14 +937,14 @@ def test_count_restriction_notice_shows_in_composer(qtbot, tmp_path):
     assert 'attachments' in window._composer._count_restriction_notice.text().lower()
 
 
-def test_single_static_image_can_be_converted_for_video_only_platform(qtbot, tmp_path):
-    window = DummyMainWindow(DummyConfig(), DummyAuthManager(False, False))
+def test_missing_processed_platforms_dedupes_bluesky(qtbot):
+    window = DummyMainWindow(
+        DummyConfig(selected=['bluesky_1', 'bluesky_alt']),
+        DummyAuthManager(False, True, True),
+    )
     qtbot.addWidget(window)
-    image = tmp_path / 'image.png'
-    image.write_bytes(b'image')
-    specs = SimpleNamespace(supports_images=False, supported_video_formats=['MP4'])
 
-    assert window._can_auto_convert_image_to_video([image], image, specs)
+    assert window._get_missing_processed_platforms(['bluesky_1', 'bluesky_alt']) == ['bluesky']
 
 
 def test_webview_post_uses_original_media_when_no_processed_copy_exists(

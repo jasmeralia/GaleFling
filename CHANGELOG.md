@@ -8,11 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Removed stale platform accounts from the selector:** account records whose platform is no longer registered are ignored, so legacy accounts cannot appear as unusable post targets.
 - **Credential import no longer crashes on malformed JSON.** A section present with the wrong type (e.g. `"meta": "oops"` instead of an object) or a field with the wrong type (e.g. a number where a string was expected) previously raised an unhandled `AttributeError` from inside `import_credentials()`, crashing the Setup Wizard or Settings dialog instead of showing "Import Failed." Now reported as a graceful error or skip, same as any other incomplete section. Diagnostic logging for skipped sections now also records which required field *names* (never values) were missing, safe to appear in an uploaded/emailed log. See `docs/CREDENTIALS.md#malformed-input`.
+- **WebView session-token injection checks the configured host safely:** the host is normalized to lowercase and matched only as an exact hostname or dot-delimited subdomain before GaleFling writes the imported token to local storage.
 
 ### Removed
-- **Snapchat support and test credential export:** Snapchat and its platform-specific media controls have been removed. The Settings action that exported live credentials for functional tests has also been removed; configure test credentials through the existing local `tests/functional/.env` workflow.
+- **Snapchat support and test credential export:** Snapchat, its image-to-video conversion path, and platform-specific media controls have been removed. The Settings action that exported live credentials for functional tests has also been removed; configure test credentials through the existing local `tests/functional/.env` workflow.
+- **Stale accounts no longer appear in the platform selector:** accounts whose platform is no longer registered are ignored, so legacy Snapchat accounts cannot appear as unusable post targets.
 
 ### Added
 - **Scheduled posts:** The composer now has a 30×30 calendar control beside the enlarged emoji picker for scheduling Twitter, Bluesky, Instagram, Threads, and Facebook Page posts at least five minutes ahead. A SQLite queue owns durable copies of source and processed media; **Scheduled → View Scheduled Posts…** supports review, edit, and cancellation. The app polls due items while running, recovers interrupted work, and asks what to do with missed items on the next launch without auto-posting anything left undecided. New Startup settings can launch GaleFling after login in the main window or minimized to a new system tray menu. Failed scheduled items produce a clickable consolidated system notification and an SMTP email when configured. See `docs/SCHEDULING.md`.
@@ -84,6 +85,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **WebView sessions were never persisted:** Every WebView platform silently ran in a throwaway off-the-record profile. `QWebEngineView.setPage()` does not transfer ownership to Python, so the page was garbage-collected as soon as the view was created and the view fell back to Qt's default profile, which never writes a cookie database. This affected all WebView platforms, not just OnlyFans, and is a likely cause of long-standing "session not persisting" reports.
 - **OnlyFans media limits:** Corrected against the constraints OnlyFans publishes in `GET /api2/v2/init`. Photo attachments per post 4 → 40, max image dimensions 4096×4096 → 10000×10000, WEBP removed (OnlyFans rejects it for post media), GIF added, and the accepted video containers extended from MP4/MOV to all eight OnlyFans accepts. HEIC remains excluded because the image pipeline cannot decode it.
 - **Fansly and FetLife WebView composers:** Detect Fansly's non-redirecting logged-out landing page and current custom login controls, open its authenticated `/home` composer, pre-fill FetLife's current Lexxy editor through its form-control API, recognize the current picture/video upload inputs, dismiss recurring FetLife **Maybe Later** prompts, and close functional-test WebViews cleanly before reusing their persistent profiles.
+
+## [1.9.0] - 2026-08-17
+
+### Changed
+- **Snapchat support paused:** Snapchat was removed from setup, Settings, and the post composer after an authenticated review found its web app had no upload control and required interactive camera capture. At that release, platform code and existing sessions remained in place; Snapchat support was later removed entirely.
 
 ## [1.8.15] - 2026-05-07
 

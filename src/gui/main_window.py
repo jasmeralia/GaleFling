@@ -37,10 +37,7 @@ from src.core.logger import get_current_log_path, get_logger, reset_log_file
 from src.core.scheduled_post_queue import ScheduledPost, ScheduledPostQueue
 from src.core.smtp_utils import send_email
 from src.core.update_checker import check_for_updates
-from src.core.video_processor import (
-    convert_image_to_video,
-    get_ffmpeg_version,
-)
+from src.core.video_processor import get_ffmpeg_version
 from src.gui.image_preview_tabs import ImagePreviewDialog
 from src.gui.log_submit_dialog import LogSubmitDialog
 from src.gui.platform_selector import PlatformSelector
@@ -826,29 +823,13 @@ class MainWindow(QMainWindow):
         """Return True when ffmpeg can convert the video format to MP4 for this platform."""
         return 'MP4' in specs.supported_video_formats
 
-    def _can_auto_convert_image_to_video(
-        self,
-        media_paths: list[Path],
-        media_path: Path,
-        specs,
-    ) -> bool:
-        """Return True when a static image can be converted to MP4 for this platform."""
-        if (
-            not self._can_auto_convert_image_format(media_path)
-            or specs.supports_images
-            or 'MP4' not in specs.supported_video_formats
-        ):
-            return False
-
-        return len(media_paths) == 1
-
     def _apply_format_restriction(self, media_paths: list[Path]):
         """Disable platforms that don't support any of the attached media formats."""
         restricted = set()
         has_video = False
         has_gif = False
         unsupported_fmts: set[str] = set()
-        has_video_only_image_restriction = False
+        has_unsupported_image = False
 
         for media_path in media_paths:
             fmt, is_video = self._detect_media_format(media_path)
@@ -872,10 +853,8 @@ class MainWindow(QMainWindow):
                         unsupported_fmts.add(fmt_upper)
                 else:
                     if not specs.supports_images:
-                        if self._can_auto_convert_image_to_video(media_paths, media_path, specs):
-                            continue
                         restricted.add(account_id)
-                        has_video_only_image_restriction = True
+                        has_unsupported_image = True
                     elif fmt_upper not in specs.supported_formats:
                         if self._can_auto_convert_image_format(media_path):
                             continue
@@ -892,8 +871,8 @@ class MainWindow(QMainWindow):
                     '\u26a0 Animated GIF attached \u2014 '
                     'only platforms that support GIFs are available.'
                 )
-            elif has_video_only_image_restriction:
-                notice = '\u26a0 Image attached \u2014 some platforms require video uploads.'
+            elif has_unsupported_image:
+                notice = '\u26a0 Image attached \u2014 some platforms do not support images.'
             else:
                 fmts = ', '.join(sorted(unsupported_fmts))
                 notice = (
@@ -1081,48 +1060,6 @@ class MainWindow(QMainWindow):
                 cached_paths[idx] if idx < len(cached_paths) else None
                 for idx in range(len(media_paths))
             ]
-
-        # Pre-convert image-to-video only for single-image, video-only platforms.
-        for idx, media_path in enumerate(media_paths):
-            for group in groups:
-                specs = PLATFORM_SPECS_MAP.get(group)
-                if not specs:
-                    continue
-                if not self._can_auto_convert_image_to_video(media_paths, media_path, specs):
-                    continue
-                cached_path = existing[group][idx]
-                if cached_path is not None and cached_path.exists():
-                    continue
-                try:
-                    converted_path = convert_image_to_video(
-                        media_path,
-                        specs,
-                    )
-                    processed_paths = self._processed_media.setdefault(group, [])
-                    if idx >= len(processed_paths):
-                        processed_paths.extend([None] * ((idx + 1) - len(processed_paths)))
-                    processed_paths[idx] = converted_path
-                    existing[group][idx] = converted_path
-                except Exception as exc:
-                    get_logger().exception(
-                        'Image-to-video conversion failed',
-                        extra={
-                            'platform': specs.platform_name,
-                            'media_path': str(media_path),
-                            'error': str(exc),
-                        },
-                    )
-                    reply = self._show_message_box(
-                        'Media Processing Failed',
-                        'One or more media previews failed to process.\n\n'
-                        'Would you like to send logs to Jas?',
-                        QMessageBox.Icon.Question,
-                        buttons=QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                        default=QMessageBox.StandardButton.No,
-                    )
-                    if reply == QMessageBox.StandardButton.Yes:
-                        self._send_logs()
-                    return
 
         dialog_input: Path | list[Path] = media_paths[0] if len(media_paths) == 1 else media_paths
         existing_input: dict[str, Path | None] | dict[str, list[Path | None]]

@@ -208,7 +208,7 @@ class BaseWebViewPlatform(BasePlatform):
         for existing in scripts.find(_SESSION_TOKEN_SCRIPT_NAME):
             scripts.remove(existing)
 
-        host = json.dumps(cls.COOKIE_DOMAINS[0].lstrip('.'))
+        host = json.dumps(cls.COOKIE_DOMAINS[0].lstrip('.').lower())
         js = f"""
 (function () {{
     try {{

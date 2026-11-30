@@ -44,7 +44,7 @@ Open Settings and navigate through each platform tab. Add a second account on a 
 
 ## 4. Composer — Text Behavior
 
-Open the composer with no accounts selected and attempt to post. Confirm the app blocks the action. Select accounts and attempt to post with no text and no media. Confirm appropriate blocking. Type text into the composer with a character-limited platform selected (Twitter at 280, Bluesky at 300, Threads at 500) and verify the counter appears and updates correctly. Type a long caption and verify that text-with-media restrictions display appropriate warnings or disable correctly.
+Open the composer with no accounts selected and attempt to post. Confirm the app blocks the action. Select accounts and attempt to post with no text and no media. Confirm appropriate blocking. Type text into the composer with a character-limited platform selected (Twitter at 280, Bluesky at 300, Threads at 500) and verify the counter appears and updates correctly. Type a long caption with each current platform selected and verify there is no text warning, since all current platforms accept text with media.
 
 ---
 

@@ -66,7 +66,6 @@ GaleFling handles images and videos with automatic per-platform processing:
 - **Videos:** MP4, MOV, AVI, MKV, WEBM — resized, trimmed, and re-encoded (H.264 + AAC) as needed.
 - **Automatic format conversion:** Static images are converted to a platform-supported format when needed (for example, WEBP can be converted to PNG/JPEG automatically).
 - **Format restrictions:** Platforms are only disabled when automatic conversion is not possible (for example, animated GIF support remains platform-specific).
-- **Text warnings:** Platforms that restrict text with media show a warning if you've entered text.
 - **Preview:** Click "Preview Media" to see how your image or video will look on each platform after processing.
 
 ### Posts Are Never Paywalled

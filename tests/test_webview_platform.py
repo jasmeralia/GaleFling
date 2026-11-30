@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from PyQt6.QtCore import QUrl
+from PyQt6.QtQml import QJSEngine
 
 from src.platforms.base_webview import BaseWebViewPlatform
 from src.utils.constants import PlatformSpecs
@@ -1002,6 +1003,43 @@ def test_profile_seeds_device_token_after_import(monkeypatch, tmp_path):
     assert 'const siteHost = "example.com";' in source
     assert 'hostname !== siteHost' in source
     assert "hostname.endsWith('.' + siteHost)" in source
+
+
+def test_profile_token_script_rejects_lookalike_hosts(monkeypatch, tmp_path):
+    _, collection = _prepare_import(monkeypatch, tmp_path)
+
+    class OnlyFansDomainPlatform(ConcreteWebViewPlatform):
+        COOKIE_DOMAINS = ['OnlyFans.com']
+
+    platform = OnlyFansDomainPlatform(account_id='acct_host_guard')
+    assert platform.import_session(_make_session())[0] is True
+    BaseWebViewPlatform._profile_registry.clear()
+    collection.scripts.clear()
+    OnlyFansDomainPlatform(account_id='acct_host_guard').create_webview()
+
+    source = collection.find('galefling_session_token')[0].sourceCode()
+
+    def run_for_host(hostname):
+        engine = QJSEngine()
+        harness = f"""
+(function () {{
+    let seeded = null;
+    const window = {{
+        location: {{ hostname: {json.dumps(hostname)} }},
+        localStorage: {{ setItem: (key, value) => {{ seeded = [key, value]; }} }}
+    }};
+    eval({json.dumps(source)});
+    return seeded;
+}})()
+"""
+        result = engine.evaluate(harness)
+        assert not result.isError(), result.toString()
+        return result.toVariant()
+
+    assert run_for_host('onlyfans.com') == ['bcTokenSha', 'a' * 40]
+    assert run_for_host('www.onlyfans.com') == ['bcTokenSha', 'a' * 40]
+    assert run_for_host('onlyfans.com.evil.tld') is None
+    assert run_for_host('evilonlyfans.com') is None
 
 
 def test_profile_without_import_has_no_token_script(monkeypatch, tmp_path):

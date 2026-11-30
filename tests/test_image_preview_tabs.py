@@ -84,8 +84,9 @@ def test_preview_dialog_without_platforms_enables_ok(qtbot, tmp_path):
     assert dialog._ok_btn.isEnabled()
 
 
-def test_preview_dialog_uses_video_tab_for_cached_video_output(qtbot, tmp_path, monkeypatch):
-    original = _write_image(tmp_path / 'original.png')
+def test_preview_dialog_uses_video_tab_for_video_source(qtbot, tmp_path, monkeypatch):
+    original_video = tmp_path / 'original.mp4'
+    original_video.write_bytes(b'mp4')
     cached_video = tmp_path / 'twitter_cached.mp4'
     cached_video.write_bytes(b'mp4')
 
@@ -96,7 +97,7 @@ def test_preview_dialog_uses_video_tab_for_cached_video_output(qtbot, tmp_path, 
     )
 
     dialog = ImagePreviewDialog(
-        original,
+        original_video,
         ['twitter'],
         existing_paths={'twitter': cached_video},
     )

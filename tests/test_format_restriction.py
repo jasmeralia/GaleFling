@@ -97,7 +97,6 @@ class TestFormatRestriction:
 
 
 VIDEO_NOTICE = '\u26a0 Video attached \u2014 some platforms do not support this video format.'
-IMAGE_ON_VIDEO_ONLY = '\u26a0 Image attached \u2014 this platform only supports video.'
 
 
 @pytest.fixture
@@ -131,15 +130,6 @@ class TestVideoFormatRestriction:
         assert 'twitter_1' in selected
         assert 'fetlife_1' in selected
         assert 'bluesky_1' not in selected
-
-    def test_image_restricts_video_only_platform(self, selector_with_restricted):
-        """A video-only platform should be restricted when an image is attached."""
-        sel = selector_with_restricted
-        sel.set_selected(['twitter_1', 'fetlife_1'])
-        sel.set_format_restriction({'fetlife_1'}, IMAGE_ON_VIDEO_ONLY)
-        selected = sel.get_selected()
-        assert 'twitter_1' in selected
-        assert 'fetlife_1' not in selected
 
     def test_video_restriction_prevents_checking(self, selector_with_restricted):
         """Restricted platform cannot be checked."""

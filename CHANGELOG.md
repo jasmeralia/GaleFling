@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Linux packaging:** Release builds now include DEB, RPM, AppImage, and Snap packages for amd64 and arm64.
 
 ### Changed
+- **Snapchat support paused (v1.8.43):** Snapchat was removed from setup, Settings, and the post composer after an authenticated review found its web app had no upload control and required interactive camera capture. Platform code and existing sessions remained in place at that time; support was later removed entirely (see Removed above).
 - **Accent color moved from teal to a muted blue, composer text is larger:** `tokens.ACCENT` is now `#5B84C4` instead of `#45D6C4` — used for focus borders, the toggle switches' "on" track, links, and text-selection highlight. The post composer's text box also now renders at 15pt instead of the app-wide 10pt body size (this includes emoji, since they're just glyphs in the same text stream).
 - **"Ready"/Test Connections/Post Now moved from vibrant green to a cornflower blue:** `tokens.SUCCESS` is now `#5C7CFA` instead of `#34D399` — a distinct, brighter blue from the new muted `ACCENT`, used consistently rather than an accent/success color pair.
 - **CI coverage gating:** Codecov now enforces explicit 80% project and patch
@@ -85,11 +86,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **WebView sessions were never persisted:** Every WebView platform silently ran in a throwaway off-the-record profile. `QWebEngineView.setPage()` does not transfer ownership to Python, so the page was garbage-collected as soon as the view was created and the view fell back to Qt's default profile, which never writes a cookie database. This affected all WebView platforms, not just OnlyFans, and is a likely cause of long-standing "session not persisting" reports.
 - **OnlyFans media limits:** Corrected against the constraints OnlyFans publishes in `GET /api2/v2/init`. Photo attachments per post 4 → 40, max image dimensions 4096×4096 → 10000×10000, WEBP removed (OnlyFans rejects it for post media), GIF added, and the accepted video containers extended from MP4/MOV to all eight OnlyFans accepts. HEIC remains excluded because the image pipeline cannot decode it.
 - **Fansly and FetLife WebView composers:** Detect Fansly's non-redirecting logged-out landing page and current custom login controls, open its authenticated `/home` composer, pre-fill FetLife's current Lexxy editor through its form-control API, recognize the current picture/video upload inputs, dismiss recurring FetLife **Maybe Later** prompts, and close functional-test WebViews cleanly before reusing their persistent profiles.
-
-## [1.9.0] - 2026-08-17
-
-### Changed
-- **Snapchat support paused:** Snapchat was removed from setup, Settings, and the post composer after an authenticated review found its web app had no upload control and required interactive camera capture. At that release, platform code and existing sessions remained in place; Snapchat support was later removed entirely.
 
 ## [1.8.15] - 2026-05-07
 

@@ -134,13 +134,12 @@ class PlatformSelector(QWidget):
         self._checkboxes.clear()
         self._rows.clear()
         self._labels.clear()
-        # Drop platforms that are not offered at all.  Their specs remain
-        # resolvable so stored accounts and config still load; they simply
-        # cannot be selected as a post target.
+        # Drop accounts whose platform is no longer registered or is unavailable.
         accounts = [
             account
             for account in accounts
-            if getattr(PLATFORM_SPECS_MAP.get(account.platform_id), 'available', True)
+            if (specs := PLATFORM_SPECS_MAP.get(account.platform_id)) is not None
+            and specs.available
         ]
         self._accounts = sorted(accounts, key=self._account_sort_key)
         self._available.clear()

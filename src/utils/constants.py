@@ -44,8 +44,6 @@ class PlatformSpecs:
     max_video_dimensions: tuple[int, int] | None = None
     max_video_file_size_mb: float | None = None
     max_video_duration_seconds: int | None = None
-    # Whether the platform supports image posts.
-    supports_images: bool = True
     # Whether the platform ignores text.
     supports_text: bool = True
     # Whether text is still supported when media is attached.

@@ -829,7 +829,6 @@ class MainWindow(QMainWindow):
         has_video = False
         has_gif = False
         unsupported_fmts: set[str] = set()
-        has_unsupported_image = False
 
         for media_path in media_paths:
             fmt, is_video = self._detect_media_format(media_path)
@@ -852,10 +851,7 @@ class MainWindow(QMainWindow):
                         restricted.add(account_id)
                         unsupported_fmts.add(fmt_upper)
                 else:
-                    if not specs.supports_images:
-                        restricted.add(account_id)
-                        has_unsupported_image = True
-                    elif fmt_upper not in specs.supported_formats:
+                    if fmt_upper not in specs.supported_formats:
                         if self._can_auto_convert_image_format(media_path):
                             continue
                         restricted.add(account_id)
@@ -871,8 +867,6 @@ class MainWindow(QMainWindow):
                     '\u26a0 Animated GIF attached \u2014 '
                     'only platforms that support GIFs are available.'
                 )
-            elif has_unsupported_image:
-                notice = '\u26a0 Image attached \u2014 some platforms do not support images.'
             else:
                 fmts = ', '.join(sorted(unsupported_fmts))
                 notice = (

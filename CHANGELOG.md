@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **WebView session-token injection checks the configured host safely:** the host is normalized to lowercase and matched only as an exact hostname or dot-delimited subdomain before GaleFling writes the imported token to local storage.
 
 ### Removed
-- **Snapchat support and test credential export:** Snapchat, its image-to-video conversion path, and platform-specific media controls have been removed. The Settings action that exported live credentials for functional tests has also been removed; configure test credentials through the existing local `tests/functional/.env` workflow.
+- **Snapchat support and test credential export:** Snapchat, its video-only image capability, image-to-video conversion path, and platform-specific media controls have been removed. The Settings action that exported live credentials for functional tests has also been removed; configure test credentials through the existing local `tests/functional/.env` workflow.
 - **Stale accounts no longer appear in the platform selector:** accounts whose platform is no longer registered are ignored, so legacy Snapchat accounts cannot appear as unusable post targets.
 
 ### Added

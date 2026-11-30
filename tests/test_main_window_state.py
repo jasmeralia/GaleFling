@@ -937,6 +937,64 @@ def test_count_restriction_notice_shows_in_composer(qtbot, tmp_path):
     assert 'attachments' in window._composer._count_restriction_notice.text().lower()
 
 
+def test_single_static_image_can_be_converted_for_video_only_platform(qtbot, tmp_path):
+    window = DummyMainWindow(DummyConfig(), DummyAuthManager(False, False))
+    qtbot.addWidget(window)
+    image = tmp_path / 'image.png'
+    image.write_bytes(b'image')
+    specs = SimpleNamespace(supports_images=False, supported_video_formats=['MP4'])
+
+    assert window._can_auto_convert_image_to_video([image], image, specs)
+
+
+def test_webview_post_uses_original_media_when_no_processed_copy_exists(
+    qtbot, monkeypatch, tmp_path
+):
+    class DummyPlatform:
+        account_id = 'fetlife_1'
+
+        def prepare_post(self, text, media_paths):
+            self.prepared = text, media_paths
+
+    class DummyPanel:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+        def get_results(self):
+            return []
+
+    class DummyResultsDialog:
+        send_logs_requested = False
+
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr('src.gui.main_window.WebViewPanel', DummyPanel)
+    monkeypatch.setattr('src.gui.main_window.ResultsDialog', DummyResultsDialog)
+
+    window = DummyMainWindow(DummyConfig(), DummyAuthManager(False, False, fetlife=True))
+    qtbot.addWidget(window)
+    window._apply_dialog_theme = lambda _dialog: None
+    window._clear_composer_after_success = lambda: None
+    source_media = tmp_path / 'source.png'
+    source_media.write_bytes(b'image')
+    platform = DummyPlatform()
+    window._pending_webview_platforms = [platform]
+    window._pending_text = 'caption'
+    window._pending_media_paths = [source_media]
+    window._processed_media = {}
+
+    window._on_api_post_finished([])
+
+    assert platform.prepared == ('caption', [source_media])
+
+
 def test_show_message_box_applies_theme(qtbot, monkeypatch):
     apply_calls = []
 

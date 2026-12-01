@@ -468,6 +468,11 @@ def test_settings_dialog_builds_webview_cookie_export_data(qtbot, tmp_path, monk
         cookie_db,
         [
             ('.fetlife.com', '_fl_sessionid', '/', 'abc', b'\x00\x01', 0, 1, 1, 0, 1, 2),
+            ('fetlife.com', 'apex', '/', 'a', b'', 0, 0, 0, 0, 1, 2),
+            ('.fetlife.com', 'dot-apex', '/', 'b', b'', 0, 0, 0, 0, 1, 2),
+            ('www.fetlife.com', 'subdomain', '/', 'c', b'', 0, 0, 0, 0, 1, 2),
+            ('notfetlife.com', 'lookalike-prefix', '/', 'd', b'', 0, 0, 0, 0, 1, 2),
+            ('evilfetlife.com', 'lookalike', '/', 'e', b'', 0, 0, 0, 0, 1, 2),
             ('.other.com', 'other', '/', 'zzz', b'', 0, 0, 0, 0, 1, 2),
         ],
     )
@@ -480,8 +485,13 @@ def test_settings_dialog_builds_webview_cookie_export_data(qtbot, tmp_path, monk
     assert data['platform_name'] == 'FetLife'
     account_1 = next(a for a in data['accounts'] if a['account_id'] == 'fetlife_1')
     assert account_1['cookie_db_exists'] is True
-    assert account_1['cookie_count'] == 1
+    assert account_1['cookie_count'] == 4
     assert account_1['cookies'][0]['host_key'] == '.fetlife.com'
+    assert {cookie['host_key'] for cookie in account_1['cookies']} == {
+        '.fetlife.com',
+        'fetlife.com',
+        'www.fetlife.com',
+    }
     assert account_1['profile_name'] == 'fet-user'
 
 

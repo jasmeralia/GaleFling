@@ -317,8 +317,6 @@ def process_video(
         max_dims = specs.max_video_dimensions
         needs_resize = False
         target_w, target_h = original_info.width, original_info.height
-        video_filter: str | None = None
-
         if max_dims:
             max_w, max_h = max_dims
             if target_w > max_w or target_h > max_h:
@@ -398,11 +396,7 @@ def process_video(
                 ]
             )
 
-            if video_filter:
-                cmd.extend(['-vf', video_filter])
-            elif (
-                needs_resize or target_w != original_info.width or target_h != original_info.height
-            ):
+            if needs_resize or target_w != original_info.width or target_h != original_info.height:
                 cmd.extend(['-vf', f'scale={target_w}:{target_h}'])
 
             cmd.extend(

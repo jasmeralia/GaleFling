@@ -1262,6 +1262,25 @@ def test_check_first_run_schedules_setup_for_empty_accounts(qtbot, monkeypatch):
     assert scheduled[0][0] == 100
 
 
+def test_check_first_run_schedules_setup_for_unsupported_accounts(qtbot, monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(
+        'src.gui.main_window.QTimer.singleShot',
+        lambda ms, fn: scheduled.append((ms, fn)),
+    )
+    auth_manager = DummyAuthManager(False, False)
+    auth_manager.get_accounts = lambda: [
+        AccountConfig(platform_id='snapchat', account_id='snapchat_1', profile_name='legacyuser')
+    ]
+    window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
+    qtbot.addWidget(window)
+
+    MainWindow._check_first_run(window)
+
+    assert len(scheduled) == 1
+    assert scheduled[0][0] == 100
+
+
 def test_show_setup_wizard_defers_to_impl(qtbot, monkeypatch):
     scheduled = []
     monkeypatch.setattr(

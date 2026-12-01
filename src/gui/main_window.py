@@ -511,7 +511,7 @@ class MainWindow(QMainWindow):
         self._platforms.clear()
         self._platform_groups.clear()
 
-        accounts = self._auth_manager.get_accounts()
+        accounts = self._available_accounts()
 
         # Fall back to Phase 0 hardcoded platforms if no accounts configured
         if not accounts:
@@ -534,6 +534,16 @@ class MainWindow(QMainWindow):
             platform = factory(self._auth_manager, account.account_id, account.profile_name)
             self._platforms[account.account_id] = platform
             self._platform_groups[account.account_id] = account.platform_id
+
+    def _available_accounts(self):
+        """Return configured accounts that the app can currently use."""
+        return [
+            account
+            for account in self._auth_manager.get_accounts()
+            if account.platform_id in self._PLATFORM_FACTORIES
+            and (specs := PLATFORM_SPECS_MAP.get(account.platform_id)) is not None
+            and specs.available
+        ]
 
     def _init_ui(self):
         self.setWindowTitle(f'{APP_NAME} v{APP_VERSION}')
@@ -741,7 +751,7 @@ class MainWindow(QMainWindow):
             self._draft_timer.start(self._config.draft_interval * 1000)
 
     def _check_first_run(self):
-        accounts = self._auth_manager.get_accounts()
+        accounts = self._available_accounts()
         if not accounts:
             QTimer.singleShot(100, self._show_setup_wizard)
 
@@ -958,7 +968,7 @@ class MainWindow(QMainWindow):
     def _refresh_platform_state_impl(self):
         # Rebuild platforms and selector from current accounts
         self._build_platforms()
-        accounts = self._auth_manager.get_accounts()
+        accounts = self._available_accounts()
         self._platform_selector.set_accounts(accounts)
 
         # Build the account->platform_id map for the composer

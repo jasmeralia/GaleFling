@@ -1538,7 +1538,11 @@ class SettingsDialog(QDialog):
         has_cookies = any(account['cookie_count'] > 0 for account in accounts)
         if failures and not has_cookies:
             get_logger().warning(f'WebView cookie export failed: {failures}')
-            QMessageBox.warning(self, 'Cookie Export Failed', failures)
+            QMessageBox.warning(
+                self,
+                'Cookie Export Failed',
+                f'No cookies were exported because the cookie data could not be read:\n{failures}',
+            )
             return
         if not has_cookies and not any(account['cookie_db_exists'] for account in accounts):
             QMessageBox.information(

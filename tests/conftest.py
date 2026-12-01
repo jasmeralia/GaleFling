@@ -34,17 +34,30 @@ def _redirect_ad_hoc_tempfile_dir(tmp_path_factory):
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_finish(session):
     """Redirect the unit profile as soon as the final test selection is known."""
-    if any(item.path.is_relative_to(_FUNCTIONAL_DIR) for item in session.items):
+    if not session.items:
+        return
+    functional_items = [item for item in session.items if item.path.is_relative_to(_FUNCTIONAL_DIR)]
+    if functional_items:
+        if len(functional_items) != len(session.items):
+            pytest.exit(
+                'Unit and functional tests must be run separately: use `make test` for unit '
+                'tests and `make test-functional` for functional tests.',
+                returncode=4,
+            )
         return
 
     # The final selection is known after deselection. Set the paths before
     # runtest fixtures, including pytest-qt's QApplication, are set up.
     # Pytest attaches the factory used by tmp_path_factory during configure.
-    tmp_path_factory = session.config._tmp_path_factory
+    tmp_path_factory = getattr(session.config, '_tmp_path_factory', None)
+    if tmp_path_factory is None:
+        pytest.exit(
+            "Unit-test isolation needs pytest's tmpdir plugin (do not disable it with -p no:tmpdir)",
+            returncode=4,
+        )
     patcher = pytest.MonkeyPatch()
     session.config.add_cleanup(patcher.undo)
     for name, dirname in (
-        ('GALEFLING_DATA_DIR', 'galefling-data'),
         ('HOME', 'home'),
         ('XDG_CONFIG_HOME', 'xdg-config'),
         ('XDG_DATA_HOME', 'xdg-data'),

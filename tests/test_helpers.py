@@ -9,7 +9,6 @@ import src.utils.helpers as helpers
 
 
 def test_get_app_data_dir_linux(tmp_path, monkeypatch):
-    monkeypatch.delenv('GALEFLING_DATA_DIR', raising=False)
     monkeypatch.setattr(sys, 'platform', 'linux')
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
 
@@ -20,7 +19,6 @@ def test_get_app_data_dir_linux(tmp_path, monkeypatch):
 
 
 def test_get_app_data_dir_windows_uses_appdata(tmp_path, monkeypatch):
-    monkeypatch.delenv('GALEFLING_DATA_DIR', raising=False)
     monkeypatch.setattr(sys, 'platform', 'win32')
     monkeypatch.setenv('APPDATA', str(tmp_path / 'AppData' / 'Roaming'))
 

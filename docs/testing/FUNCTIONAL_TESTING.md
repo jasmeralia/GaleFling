@@ -408,7 +408,7 @@ SMTP_TEST_RECIPIENT=someone@example.com
   the design rationale
 - `test_smtp.py`'s mutating test sends one real email per run to
   `SMTP_TEST_RECIPIENT` (or the sending account itself if unset) — not public content, so
-  the neutral-content rule (AGENTS.md rule 15) does not apply, but it is still a real send
+  the neutral-content rule (AGENTS.md rule 14) does not apply, but it is still a real send
 
 #### WebView Platforms — Common
 

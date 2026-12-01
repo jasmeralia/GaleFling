@@ -616,6 +616,10 @@ def test_settings_dialog_exports_webview_cookies(
         assert str(export_path) in message
     else:
         assert kind == 'warning'
+        if not any(readable_accounts):
+            assert message.startswith(
+                'No cookies were exported because the cookie data could not be read:\n'
+            )
         for index, readable in enumerate(readable_accounts, 1):
             if readable:
                 assert f'fetlife_{index}' not in message

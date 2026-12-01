@@ -244,7 +244,7 @@ them separately, non-mutating, on both Linux and Windows.
    needs any tagged text — but since this is non-mutating text-injection
    only (nothing gets submitted), a bare literal emoji string is fine and
    does not need to go through the neutral-tag helpers (those exist to
-   keep *published* content neutral per AGENTS.md rule 15; this test
+   keep *published* content neutral per AGENTS.md rule 14; this test
    never publishes).
 2. **API platform (Bluesky)** — add a non-mutating unit-style check in the
    Bluesky functional suite (model on the text-building/encoding parts of

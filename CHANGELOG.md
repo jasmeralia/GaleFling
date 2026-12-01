@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - WebView cookie export warns and writes nothing when every read fails. Partial exports name the accounts whose cookies could not be read.
 - **Reset Configuration explains that it deletes all stored WebView sessions, including sessions from removed platforms.**
 - Reset Configuration reports any WebView profile directories it could not delete.
-- The unit test suite uses a temporary application data directory through `GALEFLING_DATA_DIR`, which `get_app_data_dir()` now honors.
+- The unit suite redirects application data and profile paths to pytest temporary directories and blocks writes to the operator's login settings.
 
 ### Removed
 - **Snapchat support and test credential export:** Snapchat, its video-only image capability, image-to-video conversion path, and platform-specific media controls have been removed. The Settings action that exported live credentials for functional tests has also been removed; configure test credentials through the existing local `tests/functional/.env` workflow. Any existing Snapchat account entry and WebView session data stay on disk and are ignored until **Settings > Reset Configuration** is used.

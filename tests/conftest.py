@@ -2,8 +2,13 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+
+from src.core import autostart
+
+_FUNCTIONAL_DIR = Path(__file__).resolve().with_name('functional')
 
 
 @pytest.fixture(autouse=True, scope='session')
@@ -26,16 +31,57 @@ def _redirect_ad_hoc_tempfile_dir(tmp_path_factory):
     tempfile.tempdir = original
 
 
-@pytest.fixture(autouse=True, scope='session')
-def isolate_app_data_dir(request, tmp_path_factory):
-    """Keep unit tests out of the operator's profile; functional runs own their data dir."""
-    functional_dir = Path(__file__).resolve().with_name('functional')
-    if any(item.path.is_relative_to(functional_dir) for item in request.session.items):
-        yield
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_finish(session):
+    """Redirect the unit profile as soon as the final test selection is known."""
+    if any(item.path.is_relative_to(_FUNCTIONAL_DIR) for item in session.items):
         return
-    with pytest.MonkeyPatch.context() as patcher:
-        patcher.setenv('GALEFLING_DATA_DIR', str(tmp_path_factory.mktemp('galefling-data')))
-        yield
+
+    # The final selection is known after deselection. Set the paths before
+    # runtest fixtures, including pytest-qt's QApplication, are set up.
+    # Pytest attaches the factory used by tmp_path_factory during configure.
+    tmp_path_factory = session.config._tmp_path_factory
+    patcher = pytest.MonkeyPatch()
+    session.config.add_cleanup(patcher.undo)
+    for name, dirname in (
+        ('GALEFLING_DATA_DIR', 'galefling-data'),
+        ('HOME', 'home'),
+        ('XDG_CONFIG_HOME', 'xdg-config'),
+        ('XDG_DATA_HOME', 'xdg-data'),
+        ('XDG_CACHE_HOME', 'xdg-cache'),
+    ):
+        patcher.setenv(name, str(tmp_path_factory.mktemp(dirname)))
+
+    if sys.platform == 'win32':
+        patcher.setenv('USERPROFILE', os.environ['HOME'])
+        patcher.setenv('APPDATA', str(tmp_path_factory.mktemp('appdata-roaming')))
+        patcher.setenv('LOCALAPPDATA', str(tmp_path_factory.mktemp('appdata-local')))
+
+
+@pytest.fixture(autouse=True)
+def isolate_autostart(request, monkeypatch):
+    """Record login-entry requests without letting ordinary unit tests write them."""
+    if request.node.path.is_relative_to(_FUNCTIONAL_DIR):
+        return
+
+    real_writers = autostart._set_linux_autostart, autostart._set_windows_autostart
+    monkeypatch.setattr(autostart, '_set_linux_autostart', Mock(return_value=None))
+    monkeypatch.setattr(autostart, '_set_windows_autostart', Mock(return_value=None))
+    return real_writers
+
+
+@pytest.fixture
+def allow_linux_autostart(isolate_autostart, monkeypatch, tmp_path_factory):
+    """Let integration tests exercise the desktop entry inside pytest's temp root."""
+    write_linux, _ = isolate_autostart
+    temp_root = tmp_path_factory.getbasetemp().resolve()
+
+    def write_in_sandbox(enabled, *, start_minimized):
+        path = autostart._linux_autostart_path().resolve()
+        assert path.is_relative_to(temp_root), f'Autostart path outside pytest temp root: {path}'
+        write_linux(enabled, start_minimized=start_minimized)
+
+    monkeypatch.setattr(autostart, '_set_linux_autostart', write_in_sandbox)
 
 
 def pytest_configure():

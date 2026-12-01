@@ -1,5 +1,6 @@
 """Tests for the application data override and pytest's isolation."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -12,6 +13,20 @@ def test_unit_session_uses_pytest_application_data_dir(tmp_path_factory):
     assert app_dir.is_dir()
     assert app_dir.is_relative_to(tmp_path_factory.getbasetemp())
     assert not app_dir.is_relative_to(Path.home() / '.config' / 'GaleFling')
+
+
+def test_unit_session_redirects_profile_directories(tmp_path_factory):
+    temp_root = tmp_path_factory.getbasetemp()
+    for name in (
+        'GALEFLING_DATA_DIR',
+        'HOME',
+        'XDG_CONFIG_HOME',
+        'XDG_DATA_HOME',
+        'XDG_CACHE_HOME',
+    ):
+        path = Path(os.environ[name])
+        assert path.is_dir()
+        assert path.is_relative_to(temp_root)
 
 
 def test_get_app_data_dir_override_and_platform_default(monkeypatch, tmp_path):

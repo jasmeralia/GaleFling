@@ -1,5 +1,6 @@
 """Settings dialog for debug mode, updates, and log configuration."""
 
+import contextlib
 import json
 import shutil
 import sqlite3
@@ -1434,7 +1435,7 @@ class SettingsDialog(QDialog):
         if not cookie_db_path.exists():
             return [], None
         try:
-            with sqlite3.connect(cookie_db_path) as conn:
+            with contextlib.closing(sqlite3.connect(cookie_db_path)) as conn, conn:
                 cursor = conn.cursor()
                 cursor.execute('PRAGMA table_info(cookies)')
                 available_columns = {str(row[1]) for row in cursor.fetchall()}
@@ -1528,10 +1529,18 @@ class SettingsDialog(QDialog):
     def _export_webview_cookies(self, platform_id: str, specs):
         get_logger().info(f'User selected Settings > Export {specs.platform_name} Cookies')
         export_data = self._build_webview_cookie_export_data(platform_id, specs)
-        if not any(
-            account_data.get('cookie_db_exists') or account_data.get('cookie_count', 0) > 0
-            for account_data in export_data['accounts']
-        ):
+        accounts = export_data['accounts']
+        failures = '\n'.join(
+            f'{account["account_id"]}: {account["warning"]}'
+            for account in accounts
+            if account.get('warning')
+        )
+        has_cookies = any(account['cookie_count'] > 0 for account in accounts)
+        if failures and not has_cookies:
+            get_logger().warning(f'WebView cookie export failed: {failures}')
+            QMessageBox.warning(self, 'Cookie Export Failed', failures)
+            return
+        if not has_cookies and not any(account['cookie_db_exists'] for account in accounts):
             QMessageBox.information(
                 self,
                 'No Cookies Found',
@@ -1550,11 +1559,16 @@ class SettingsDialog(QDialog):
         try:
             with open(path, 'w') as f:
                 json.dump(export_data, f, indent=2)
-            QMessageBox.information(
-                self,
-                'Export Successful',
-                f'{specs.platform_name} cookies exported to:\n{path}',
-            )
+            if failures:
+                get_logger().warning(f'Partial WebView cookie export: {failures}')
+                QMessageBox.warning(self, 'Partial Export', f'Cookies saved to {path}.\n{failures}')
+            else:
+                get_logger().info(f'WebView cookie export completed for {specs.platform_name}')
+                QMessageBox.information(
+                    self,
+                    'Export Successful',
+                    f'{specs.platform_name} cookies exported to:\n{path}',
+                )
         except OSError as e:
             QMessageBox.warning(
                 self,

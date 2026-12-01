@@ -1913,12 +1913,17 @@ class MainWindow(QMainWindow):
 
         # Evict and destroy all webview profiles
         webprofiles_dir = get_app_data_dir() / 'webprofiles'
+        failed_profiles = []
         if webprofiles_dir.exists():
             for profile_dir in webprofiles_dir.iterdir():
                 if profile_dir.is_dir():
                     BaseWebViewPlatform._evict_profile(profile_dir.name)
-                    with contextlib.suppress(OSError):
+                    try:
                         shutil.rmtree(profile_dir)
+                    except OSError as exc:
+                        failure = f'{profile_dir.name} ({type(exc).__name__})'
+                        failed_profiles.append(failure)
+                        get_logger().warning(f'Could not delete WebView profile {failure}')
 
         # Clear all credentials and reset config
         self._auth_manager.clear_all_credentials()
@@ -1933,10 +1938,14 @@ class MainWindow(QMainWindow):
             )
 
         get_logger().info('Configuration reset to defaults')
+        completion = 'All credentials have been removed and settings reset to defaults.\n\n'
+        if failed_profiles:
+            details = '\n'.join(failed_profiles)
+            completion += f'WebView profile directories remain on disk:\n{details}\n\n'
+        completion += 'Please restart the app or run the Setup Wizard to reconfigure.'
         self._show_message_box(
             'Configuration Reset',
-            'All credentials have been removed and settings reset to defaults.\n\n'
-            'Please restart the app or run the Setup Wizard to reconfigure.',
+            completion,
             QMessageBox.Icon.Information,
         )
 

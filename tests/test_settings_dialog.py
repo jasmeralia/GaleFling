@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
+from dataclasses import replace
 
 import pytest
+from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
 from src.core.auth_manager import AuthManager
 from src.core.config_manager import ConfigManager
@@ -36,7 +39,7 @@ def _make_auth(tmp_path, monkeypatch) -> AuthManager:
 
 def _write_cookie_db(path, rows: list[tuple]):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as conn:
+    with closing(sqlite3.connect(path)) as conn, conn:
         cursor = conn.cursor()
         cursor.execute(
             'CREATE TABLE IF NOT EXISTS cookies ('
@@ -503,7 +506,7 @@ def test_webview_cookie_export_fails_closed(qtbot, tmp_path, monkeypatch, column
     auth = _make_auth(tmp_path, monkeypatch)
     monkeypatch.setattr('src.gui.settings_dialog.get_app_data_dir', lambda: tmp_path)
     cookie_db = tmp_path / 'Cookies'
-    with sqlite3.connect(cookie_db) as conn:
+    with closing(sqlite3.connect(cookie_db)) as conn, conn:
         conn.execute(f'CREATE TABLE cookies ({", ".join(f"{column} TEXT" for column in columns)})')
         conn.execute(
             f'INSERT INTO cookies ({", ".join(columns)}) VALUES ({", ".join("?" for _ in columns)})',
@@ -534,6 +537,90 @@ def test_settings_dialog_export_webview_cookies_no_db_shows_notice(qtbot, tmp_pa
     dialog._export_webview_cookies('fetlife', PLATFORM_SPECS_MAP['fetlife'])
 
     assert calls
+
+
+@pytest.mark.parametrize(
+    'readable_accounts,expected_title',
+    [
+        pytest.param((False, False), 'Cookie Export Failed', id='all-failed'),
+        pytest.param((True, False), 'Partial Export', id='partial'),
+        pytest.param((True, True), 'Export Successful', id='clean'),
+    ],
+)
+def test_settings_dialog_exports_webview_cookies(
+    qtbot, tmp_path, monkeypatch, readable_accounts, expected_title
+):
+    config = _make_config(tmp_path, monkeypatch)
+    auth = _make_auth(tmp_path, monkeypatch)
+    monkeypatch.setattr('src.gui.settings_dialog.get_app_data_dir', lambda: tmp_path)
+    specs = replace(PLATFORM_SPECS_MAP['fetlife'], max_accounts=len(readable_accounts))
+
+    for index, readable in enumerate(readable_accounts, 1):
+        account_id = f'fetlife_{index}'
+        auth.add_account(
+            AccountConfig(
+                platform_id='fetlife', account_id=account_id, profile_name=f'user-{index}'
+            )
+        )
+        cookie_db = tmp_path / 'webprofiles' / account_id / 'Cookies'
+        if readable:
+            _write_cookie_db(
+                cookie_db, [('.fetlife.com', 'session', '/', 'abc', b'', 0, 1, 1, 0, 1, 2)]
+            )
+        else:
+            cookie_db.parent.mkdir(parents=True)
+            with closing(sqlite3.connect(cookie_db)) as conn, conn:
+                conn.execute('CREATE TABLE cookies (name TEXT)')
+
+    dialog = SettingsDialog(config, auth)
+    qtbot.addWidget(dialog)
+    export_path = tmp_path / 'export.json'
+    calls = []
+
+    def save_file(_parent, title, filename, file_filter):
+        calls.append(('save', title, filename))
+        return str(export_path), file_filter
+
+    monkeypatch.setattr(QFileDialog, 'getSaveFileName', save_file)
+    monkeypatch.setattr(
+        QMessageBox, 'warning', lambda _parent, title, body: calls.append(('warning', title, body))
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        'information',
+        lambda _parent, title, body: calls.append(('information', title, body)),
+    )
+
+    dialog._export_webview_cookies('fetlife', specs)
+
+    if any(readable_accounts):
+        assert calls[0] == ('save', 'Export FetLife Cookies', 'fetlife_cookies.json')
+        assert len(calls) == 2
+        exported = json.loads(export_path.read_text(encoding='utf-8'))
+        assert [account['cookie_count'] for account in exported['accounts']] == [
+            int(readable) for readable in readable_accounts
+        ]
+        for account, readable in zip(exported['accounts'], readable_accounts, strict=True):
+            if readable:
+                assert account['cookies'][0]['name'] == 'session'
+            else:
+                assert account['warning'] == 'Cookie host information is unavailable.'
+    else:
+        assert len(calls) == 1
+        assert not export_path.exists()
+
+    kind, title, message = calls[-1]
+    assert title == expected_title
+    if all(readable_accounts):
+        assert kind == 'information'
+        assert str(export_path) in message
+    else:
+        assert kind == 'warning'
+        for index, readable in enumerate(readable_accounts, 1):
+            if readable:
+                assert f'fetlife_{index}' not in message
+            else:
+                assert f'fetlife_{index}: Cookie host information is unavailable.' in message
 
 
 def test_settings_dialog_webview_sections_show_login_and_reset_buttons(

@@ -6,6 +6,7 @@ import json
 import re
 import sqlite3
 import time
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -399,7 +400,7 @@ def test_base_webview_has_valid_session_rejects_lookalike_domain(monkeypatch, tm
         platform = OnlyFansAuthPlatform(account_id=account_id)
         cookie_path = tmp_path / 'webprofiles' / account_id / 'Cookies'
         cookie_path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(cookie_path) as conn:
+        with closing(sqlite3.connect(cookie_path)) as conn, conn:
             conn.execute('CREATE TABLE cookies (host_key TEXT, name TEXT)')
             conn.execute('INSERT INTO cookies VALUES (?, ?)', (host, 'session'))
 

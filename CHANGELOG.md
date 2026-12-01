@@ -12,7 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **WebView session-token injection checks the configured host safely:** the host is normalized to lowercase and matched only as an exact hostname or dot-delimited subdomain before GaleFling writes the imported token to local storage.
 - **Unknown or removed platform accounts are ignored:** only accounts whose platform is still registered are used to decide whether setup is needed or to build post targets.
 - **WebView cookie export excludes lookalike domains:** cookie rows match only the configured host or a dot-delimited subdomain.
+- WebView cookie export warns and writes nothing when every read fails. Partial exports name the accounts whose cookies could not be read.
 - **Reset Configuration explains that it deletes all stored WebView sessions, including sessions from removed platforms.**
+- Reset Configuration reports any WebView profile directories it could not delete.
+- The unit test suite uses a temporary application data directory through `GALEFLING_DATA_DIR`, which `get_app_data_dir()` now honors.
 
 ### Removed
 - **Snapchat support and test credential export:** Snapchat, its video-only image capability, image-to-video conversion path, and platform-specific media controls have been removed. The Settings action that exported live credentials for functional tests has also been removed; configure test credentials through the existing local `tests/functional/.env` workflow. Any existing Snapchat account entry and WebView session data stay on disk and are ignored until **Settings > Reset Configuration** is used.

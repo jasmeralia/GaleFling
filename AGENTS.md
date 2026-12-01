@@ -29,6 +29,7 @@ GaleFling is a Windows GUI application for posting to multiple social platforms 
 
 14. **Content sent to a live platform must be neutral — never name the product or address a reader.** Anything a functional test types into a real composer or publishes to a real account is public content on Morgan's own accounts. It must carry nothing but the run's opaque tag: no product name, no "test", no "safe to delete" or similar instruction to whoever sees it. Build post text with `mutating_post_text()` / `mutating_post_tag()` in `tests/functional/conftest.py`, never an ad-hoc f-string. This applies to non-publishing probes too — text entered into a live composer can be autosaved as a draft, and a test that does not submit today may submit after a later change. Captions like `f'GaleFling PNG test {tag} — safe to delete'` shipped to live accounts before commit `45c56ca` neutralised them, and six such posts were still discoverable on the Threads account afterwards. The tag alone is enough to find an artifact for cleanup; everything beyond it is disclosure with no benefit, and on an adult platform that disclosure is a real cost.
 
+15. **Unit tests must never write to the real application data directory.** `get_app_data_dir()` honors `GALEFLING_DATA_DIR`, and the unit-test session automatically sets it to a pytest temporary directory. Anything that launches the app or probes it outside pytest must first set `HOME`, `XDG_CONFIG_HOME`, and `XDG_DATA_HOME` to paths under a scratch directory.
 
 Trigger phrase: **"follow the release checklist"**
 - When the user says this, execute every step in the checklist below.
@@ -148,7 +149,8 @@ galefling/
   mirroring the share onto itself would aim `robocopy /MIR` at its own source.
 - Do not put an absolute path in `GALEFLING_DATA_DIR`: both the Linux host and the
   Windows guest read the same `.env` over the share, so a path valid on one is wrong on
-  the other. Leave it unset and each side resolves its own application data directory.
+  the other. The app now honors `GALEFLING_DATA_DIR` when set, so functional runs must
+  continue to leave it unset to resolve each platform's own application data directory.
 - The host repository is shared to Windows as `Z:` through VirtIO-FS. WinFsp is a
   guest dependency for that mount, not an application dependency.
 - The configured baseline snapshot defaults to `clean-loggedout` and must contain

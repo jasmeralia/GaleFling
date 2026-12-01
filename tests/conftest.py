@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -23,6 +24,18 @@ def _redirect_ad_hoc_tempfile_dir(tmp_path_factory):
     tempfile.tempdir = str(shared_dir)
     yield
     tempfile.tempdir = original
+
+
+@pytest.fixture(autouse=True, scope='session')
+def isolate_app_data_dir(request, tmp_path_factory):
+    """Keep unit tests out of the operator's profile; functional runs own their data dir."""
+    functional_dir = Path(__file__).resolve().with_name('functional')
+    if any(item.path.is_relative_to(functional_dir) for item in request.session.items):
+        yield
+        return
+    with pytest.MonkeyPatch.context() as patcher:
+        patcher.setenv('GALEFLING_DATA_DIR', str(tmp_path_factory.mktemp('galefling-data')))
+        yield
 
 
 def pytest_configure():

@@ -9,12 +9,14 @@ from typing import TypedDict
 
 
 def get_app_data_dir() -> Path:
-    """Return the application data directory, creating it if needed."""
-    if sys.platform == 'win32':
-        base = Path(os.environ.get('APPDATA', Path.home() / 'AppData' / 'Roaming'))
+    """Create and return the application data directory, honoring GALEFLING_DATA_DIR."""
+    override = os.environ.get('GALEFLING_DATA_DIR')
+    if override:
+        app_dir = Path(override)
+    elif sys.platform == 'win32':
+        app_dir = Path(os.environ.get('APPDATA', Path.home() / 'AppData' / 'Roaming')) / 'GaleFling'
     else:
-        base = Path.home() / '.config'
-    app_dir = base / 'GaleFling'
+        app_dir = Path.home() / '.config' / 'GaleFling'
     app_dir.mkdir(parents=True, exist_ok=True)
     return app_dir
 

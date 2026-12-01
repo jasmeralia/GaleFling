@@ -1,5 +1,6 @@
 """Tests for Settings > Reset Configuration menu action."""
 
+import pytest
 from PyQt6.QtWidgets import QMessageBox
 
 import src.gui.main_window as _main_window_module
@@ -93,6 +94,18 @@ class _ConfigStub:
 class _DummyWindow(MainWindow):
     def _check_first_run(self):
         pass
+
+
+@pytest.fixture
+def reset_messages(monkeypatch):
+    messages = []
+
+    def capture_message(message_box):
+        messages.append((message_box.windowTitle(), message_box.text()))
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(_main_window_module.QMessageBox, 'exec', capture_message)
+    return messages
 
 
 def _find_menu_action(window, menu_text, action_text):
@@ -204,7 +217,9 @@ def test_reset_configuration_confirmed_clears_credentials_and_config(qtbot, monk
     assert config._reset_called is True
 
 
-def test_reset_configuration_destroys_webview_profiles(qtbot, monkeypatch, tmp_path):
+def test_reset_configuration_destroys_webview_profiles(
+    qtbot, monkeypatch, tmp_path, reset_messages
+):
     auth = _AuthStub()
     config = _ConfigStub()
 
@@ -220,11 +235,6 @@ def test_reset_configuration_destroys_webview_profiles(qtbot, monkeypatch, tmp_p
         '_evict_profile',
         classmethod(lambda cls, account_id: evicted.append(account_id)),
     )
-    monkeypatch.setattr(
-        _main_window_module.QMessageBox,
-        'exec',
-        lambda self: QMessageBox.StandardButton.Yes,
-    )
     monkeypatch.setattr('src.gui.main_window.get_app_data_dir', lambda: tmp_path)
 
     window = _DummyWindow(config, auth)
@@ -235,6 +245,47 @@ def test_reset_configuration_destroys_webview_profiles(qtbot, monkeypatch, tmp_p
     assert not (webprofiles_dir / 'fetlife_1').exists()
     assert not (webprofiles_dir / 'onlyfans_1').exists()
     assert set(evicted) == {'fetlife_1', 'onlyfans_1'}
+    assert reset_messages[-1] == (
+        'Configuration Reset',
+        'All credentials have been removed and settings reset to defaults.\n\n'
+        'Please restart the app or run the Setup Wizard to reconfigure.',
+    )
+
+
+def test_reset_configuration_reports_profile_deletion_failure(
+    qtbot, monkeypatch, tmp_path, reset_messages
+):
+    auth = _AuthStub()
+    config = _ConfigStub()
+    webprofiles_dir = tmp_path / 'webprofiles'
+    failed_profile = webprofiles_dir / 'fansly_1'
+    removable_profiles = [webprofiles_dir / 'fetlife_1', webprofiles_dir / 'onlyfans_1']
+    for profile_dir in [failed_profile, *removable_profiles]:
+        profile_dir.mkdir(parents=True)
+
+    rmtree = _main_window_module.shutil.rmtree
+
+    def remove_profile(path, *args, **kwargs):
+        if path == failed_profile:
+            raise PermissionError('Profile is locked')
+        return rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(_main_window_module.shutil, 'rmtree', remove_profile)
+    monkeypatch.setattr(_main_window_module, 'get_app_data_dir', lambda: tmp_path)
+    monkeypatch.setattr(_main_window_module, 'set_autostart', lambda *args, **kwargs: None)
+    window = _DummyWindow(config, auth)
+    qtbot.addWidget(window)
+
+    window._reset_configuration()
+
+    assert auth._cleared is True
+    assert config._reset_called is True
+    assert failed_profile.is_dir()
+    assert all(not profile.exists() for profile in removable_profiles)
+    title, message = reset_messages[-1]
+    assert title == 'Configuration Reset'
+    assert f'{failed_profile.name} (PermissionError)' in message
+    assert all(profile.name not in message for profile in removable_profiles)
 
 
 def test_reset_configuration_works_without_webprofiles_dir(qtbot, monkeypatch, tmp_path):

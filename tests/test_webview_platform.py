@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
 from datetime import UTC, datetime, timedelta
@@ -381,6 +382,30 @@ def test_base_webview_has_valid_session_wrong_domain(monkeypatch, tmp_path):
     assert platform.has_valid_session() is False
 
 
+def test_base_webview_has_valid_session_rejects_lookalike_domain(monkeypatch, tmp_path):
+    import src.platforms.base_webview as base_webview
+
+    monkeypatch.setattr(base_webview, 'get_app_data_dir', lambda: tmp_path)
+
+    class OnlyFansAuthPlatform(ConcreteWebViewPlatform):
+        COOKIE_DOMAINS = ['onlyfans.com']
+        AUTH_COOKIE_NAMES = ['session']
+
+    for account_id, host, expected in (
+        ('lookalike', 'evilonlyfans.com', False),
+        ('apex', 'onlyfans.com', True),
+        ('subdomain', '.www.onlyfans.com', True),
+    ):
+        platform = OnlyFansAuthPlatform(account_id=account_id)
+        cookie_path = tmp_path / 'webprofiles' / account_id / 'Cookies'
+        cookie_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(cookie_path) as conn:
+            conn.execute('CREATE TABLE cookies (host_key TEXT, name TEXT)')
+            conn.execute('INSERT INTO cookies VALUES (?, ?)', (host, 'session'))
+
+        assert platform.has_valid_session() is expected
+
+
 def test_base_webview_has_valid_session_corrupt_db(monkeypatch, tmp_path):
     import src.platforms.base_webview as base_webview
 
@@ -606,8 +631,8 @@ def test_base_webview_domain_and_cookie_name_helpers():
     platform = AuthPlatform(account_id='test_1')
     where, params = platform._domain_where_clause()
 
-    assert 'lower(host_key) LIKE ?' in where
-    assert params == ('%example.com',)
+    assert '(lower(host_key) = ? OR lower(host_key) = ? OR lower(host_key) LIKE ?)' in where
+    assert params == ('example.com', '.example.com', '%.example.com')
     assert platform._matches_cookie_domain('sub.example.com') is True
     assert platform._matches_cookie_domain('.example.com') is True
     assert platform._matches_cookie_domain('other.com') is False
@@ -1000,7 +1025,7 @@ def test_profile_seeds_device_token_after_import(monkeypatch, tmp_path):
     source = seeded[0].sourceCode()
     assert 'bcTokenSha' in source
     assert session.x_bc in source
-    assert 'const siteHost = "example.com";' in source
+    assert re.search(r'const siteHost = "example\.com";', source)
     assert 'hostname !== siteHost' in source
     assert "hostname.endsWith('.' + siteHost)" in source
 

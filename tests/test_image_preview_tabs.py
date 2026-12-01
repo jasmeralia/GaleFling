@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from PIL import Image
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDialog, QLabel
+from PyQt6.QtWidgets import QDialog, QLabel, QTabWidget
 
 from src.core.image_processor import ProcessedImage
 from src.core.video_processor import ProcessedVideo, VideoInfo
@@ -73,6 +73,29 @@ def test_preview_dialog_with_cached_paths_enables_ok(qtbot, tmp_path):
     paths = dialog.get_processed_paths()
     assert paths['twitter'] == cached_tw
     assert paths['bluesky'] == cached_bs
+
+
+def test_preview_dialog_with_multiple_cached_attachments(qtbot, tmp_path):
+    img1 = _write_image(tmp_path / 'original1.png')
+    img2 = _write_image(tmp_path / 'original2.png')
+    c1 = _write_image(tmp_path / 'cached1.png', size=(20, 20))
+    c2 = _write_image(tmp_path / 'cached2.png', size=(30, 30))
+
+    dialog = ImagePreviewDialog(
+        [img1, img2],
+        ['twitter'],
+        existing_paths={'twitter': [c1, c2]},
+    )
+    qtbot.addWidget(dialog)
+
+    assert len(dialog._tabs['twitter']) == 2
+    attachment_tabs = dialog._platform_attachment_tabs['twitter']
+    assert isinstance(attachment_tabs, QTabWidget)
+    assert [attachment_tabs.tabText(i) for i in range(attachment_tabs.count())] == [
+        'Attachment 1',
+        'Attachment 2',
+    ]
+    assert dialog.get_processed_media_paths()['twitter'] == [c1, c2]
 
 
 def test_preview_dialog_without_platforms_enables_ok(qtbot, tmp_path):

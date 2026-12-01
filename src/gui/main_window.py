@@ -481,7 +481,7 @@ class MainWindow(QMainWindow):
         self._scheduler_timer = QTimer(self)
         self._scheduler_timer.setInterval(30_000)
         self._scheduler_timer.timeout.connect(self._poll_scheduled_posts)
-        if self._auth_manager.get_accounts():
+        if self._available_accounts():
             self._scheduler_bootstrap_timer = QTimer(self)
             self._scheduler_bootstrap_timer.setSingleShot(True)
             self._scheduler_bootstrap_timer.timeout.connect(self._start_scheduling)
@@ -529,8 +529,7 @@ class MainWindow(QMainWindow):
 
         for account in accounts:
             factory = self._PLATFORM_FACTORIES.get(account.platform_id)
-            if not factory:
-                continue
+            assert factory is not None
             platform = factory(self._auth_manager, account.account_id, account.profile_name)
             self._platforms[account.account_id] = platform
             self._platform_groups[account.account_id] = account.platform_id
@@ -541,8 +540,7 @@ class MainWindow(QMainWindow):
             account
             for account in self._auth_manager.get_accounts()
             if account.platform_id in self._PLATFORM_FACTORIES
-            and (specs := PLATFORM_SPECS_MAP.get(account.platform_id)) is not None
-            and specs.available
+            and account.platform_id in PLATFORM_SPECS_MAP
         ]
 
     def _init_ui(self):

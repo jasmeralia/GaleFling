@@ -4,7 +4,7 @@ These tests verify that WebView platforms have valid session cookies
 stored in the GaleFling data directory. They exercise the same session
 checking logic that the app uses to determine login status.
 
-Requires GALEFLING_DATA_DIR in .env pointing to the GaleFling AppData directory.
+Uses the platform's default application data directory unless GALEFLING_DATA_DIR overrides it.
 """
 
 from pathlib import Path

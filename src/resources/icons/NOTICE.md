@@ -8,7 +8,7 @@ License: CC0 1.0 Universal — public domain, no attribution required (`LICENSE-
 - `bluesky.svg`, `instagram.svg`, `threads.svg`, `facebook.svg` — current `develop` branch.
 - `twitter.svg` — Simple Icons removed the classic bird mark when the platform rebranded
   to X (PR [simple-icons/simple-icons#9748](https://github.com/simple-icons/simple-icons/pull/9748)).
-  GaleFling refers to this platform as "Twitter" throughout (never "X" — see AGENTS.md rule 14),
+  GaleFling refers to this platform as "Twitter" throughout (never "X" — see AGENTS.md rule 13),
   so this file is vendored from the last commit before that removal
   (`06deb20e92a8d6bc4d51164c31522ca034be2917`) to keep the mark and the label consistent.
 

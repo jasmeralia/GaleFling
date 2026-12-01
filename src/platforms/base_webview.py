@@ -596,8 +596,12 @@ class BaseWebViewPlatform(BasePlatform):
             normalized = domain.strip().lower().lstrip('.')
             if not normalized:
                 continue
-            where_parts.append('lower(host_key) LIKE ?')
-            params.append(f'%{normalized}')
+            # COOKIE_DOMAINS are fixed platform constants, so the LIKE pattern
+            # cannot contain user-supplied SQL wildcard characters.
+            where_parts.append(
+                '(lower(host_key) = ? OR lower(host_key) = ? OR lower(host_key) LIKE ?)'
+            )
+            params.extend((normalized, f'.{normalized}', f'%.{normalized}'))
         return ' OR '.join(where_parts), tuple(params)
 
     def is_session_cookie(self, host: str, cookie_name: str) -> bool:

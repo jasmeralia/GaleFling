@@ -3,6 +3,7 @@ import re
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,7 +13,12 @@ from PyQt6.QtWidgets import QDialog, QLabel, QMessageBox
 import src.gui.main_window as _main_window_module
 from src.core.scheduled_post_queue import ScheduledPostQueue
 from src.gui.main_window import MainWindow
-from src.utils.constants import MAX_MEDIA_ATTACHMENTS, AccountConfig, PostResult
+from src.utils.constants import (
+    MAX_MEDIA_ATTACHMENTS,
+    PLATFORM_SPECS_MAP,
+    AccountConfig,
+    PostResult,
+)
 
 
 class DummyAuthManager:
@@ -1275,10 +1281,32 @@ def test_check_first_run_schedules_setup_for_unsupported_accounts(qtbot, monkeyp
     window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
     qtbot.addWidget(window)
 
+    assert MainWindow._available_accounts(window) == []
     MainWindow._check_first_run(window)
 
     assert len(scheduled) == 1
     assert scheduled[0][0] == 100
+
+
+def test_check_first_run_does_not_schedule_for_paused_registered_platform(qtbot, monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(
+        'src.gui.main_window.QTimer.singleShot',
+        lambda ms, fn: scheduled.append((ms, fn)),
+    )
+    monkeypatch.setitem(
+        PLATFORM_SPECS_MAP,
+        'onlyfans',
+        replace(PLATFORM_SPECS_MAP['onlyfans'], available=False),
+    )
+    auth_manager = DummyAuthManager(False, False)
+    auth_manager.get_accounts = lambda: [AccountConfig('onlyfans', 'onlyfans_1', 'legacyuser')]
+    window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
+    qtbot.addWidget(window)
+
+    MainWindow._check_first_run(window)
+
+    assert scheduled == []
 
 
 def test_show_setup_wizard_defers_to_impl(qtbot, monkeypatch):

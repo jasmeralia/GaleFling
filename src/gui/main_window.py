@@ -481,7 +481,7 @@ class MainWindow(QMainWindow):
         self._scheduler_timer = QTimer(self)
         self._scheduler_timer.setInterval(30_000)
         self._scheduler_timer.timeout.connect(self._poll_scheduled_posts)
-        if self._available_accounts():
+        if self._auth_manager.get_accounts():
             self._scheduler_bootstrap_timer = QTimer(self)
             self._scheduler_bootstrap_timer.setSingleShot(True)
             self._scheduler_bootstrap_timer.timeout.connect(self._start_scheduling)
@@ -1899,8 +1899,9 @@ class MainWindow(QMainWindow):
             (
                 'This will permanently delete all stored credentials and reset all '
                 'settings to their defaults.\n\n'
-                'WebView sessions (OnlyFans, Fansly, FetLife) will also be '
-                'destroyed and you will need to log in again on every platform.\n\n'
+                'All stored WebView sessions, including any left over from platforms '
+                'GaleFling no longer supports, will be deleted. You will need to log '
+                'in again on every platform.\n\n'
                 'This action cannot be undone. Continue?'
             ),
             QMessageBox.Icon.Warning,

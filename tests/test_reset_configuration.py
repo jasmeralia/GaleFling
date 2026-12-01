@@ -169,6 +169,20 @@ def test_reset_configuration_cancelled_does_nothing(qtbot, monkeypatch, tmp_path
     assert config._reset_called is False
 
 
+def test_reset_configuration_confirmation_describes_all_webview_sessions(qtbot, monkeypatch):
+    window = _DummyWindow(_ConfigStub(), _AuthStub())
+    qtbot.addWidget(window)
+    captured = []
+    monkeypatch.setattr(window, '_show_message_box', lambda *args, **kwargs: captured.append(args))
+
+    window._reset_configuration()
+
+    message = captured[0][1]
+    assert 'All stored WebView sessions' in message
+    assert 'platforms GaleFling no longer supports' in message
+    assert 'log in again on every platform' in message
+
+
 def test_reset_configuration_confirmed_clears_credentials_and_config(qtbot, monkeypatch, tmp_path):
     auth = _AuthStub()
     config = _ConfigStub()

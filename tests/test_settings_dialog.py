@@ -495,6 +495,29 @@ def test_settings_dialog_builds_webview_cookie_export_data(qtbot, tmp_path, monk
     assert account_1['profile_name'] == 'fet-user'
 
 
+@pytest.mark.parametrize(
+    'columns,domains', [(['name'], ['fetlife.com']), (['host_key', 'name'], [])]
+)
+def test_webview_cookie_export_fails_closed(qtbot, tmp_path, monkeypatch, columns, domains):
+    config = _make_config(tmp_path, monkeypatch)
+    auth = _make_auth(tmp_path, monkeypatch)
+    monkeypatch.setattr('src.gui.settings_dialog.get_app_data_dir', lambda: tmp_path)
+    cookie_db = tmp_path / 'Cookies'
+    with sqlite3.connect(cookie_db) as conn:
+        conn.execute(f'CREATE TABLE cookies ({", ".join(f"{column} TEXT" for column in columns)})')
+        conn.execute(
+            f'INSERT INTO cookies ({", ".join(columns)}) VALUES ({", ".join("?" for _ in columns)})',
+            tuple('value' for _ in columns),
+        )
+    dialog = SettingsDialog(config, auth)
+    qtbot.addWidget(dialog)
+
+    cookies, warning = dialog._read_webview_cookies(cookie_db, domains)
+
+    assert cookies == []
+    assert warning
+
+
 def test_settings_dialog_export_webview_cookies_no_db_shows_notice(qtbot, tmp_path, monkeypatch):
     config = _make_config(tmp_path, monkeypatch)
     auth = _make_auth(tmp_path, monkeypatch)

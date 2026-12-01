@@ -1309,6 +1309,16 @@ def test_check_first_run_does_not_schedule_for_paused_registered_platform(qtbot,
     assert scheduled == []
 
 
+def test_scheduler_bootstrap_starts_with_only_unregistered_account(qtbot):
+    auth_manager = DummyAuthManager(False, False)
+    auth_manager.get_accounts = lambda: [AccountConfig('snapchat', 'snapchat_1', 'x')]
+    window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
+    qtbot.addWidget(window)
+
+    assert window._scheduler_bootstrap_timer.isActive()
+    window._scheduler_bootstrap_timer.stop()
+
+
 def test_show_setup_wizard_defers_to_impl(qtbot, monkeypatch):
     scheduled = []
     monkeypatch.setattr(

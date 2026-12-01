@@ -70,7 +70,7 @@ Platform limits and capabilities are defined in `src/utils/constants.py` (`Platf
 | Threads | 500 chars | Yes | — |
 | Facebook | 63,206 chars | Yes | — |
 | OnlyFans | 1000 chars | Yes | — |
-| Fansly | 3000 chars | Yes | — |
+| Fansly | 2048 chars | Yes | — |
 | FetLife | 690 chars | Yes | Separate composers for text vs media |
 
 ## Behavioral Flags

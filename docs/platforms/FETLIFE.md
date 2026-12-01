@@ -63,7 +63,7 @@ FetLife sessions expire periodically (especially without "remember me"). When yo
 
 | Constraint | Limit |
 |---|---|
-| Max length | Unlimited |
+| Max length | 690 characters |
 | Text-only posts | Supported |
 | Text with media | Supported — GaleFling fills `picture[caption]` or `video[description]` on the media composer. |
 

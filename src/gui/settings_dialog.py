@@ -1465,18 +1465,21 @@ class SettingsDialog(QDialog):
                     for domain in cookie_domains
                     if domain.strip().lower().lstrip('.')
                 ]
-                if normalized_domains and 'host_key' in available_columns:
-                    where_parts = [
-                        '(lower(host_key) = ? OR lower(host_key) = ? OR lower(host_key) LIKE ?)'
-                        for _domain in normalized_domains
-                    ]
-                    query += f' WHERE {" OR ".join(where_parts)}'
-                    params = tuple(
-                        value
-                        for domain in normalized_domains
-                        for value in (domain, f'.{domain}', f'%.{domain}')
-                    )
-                if 'host_key' in available_columns and 'name' in available_columns:
+                if 'host_key' not in available_columns:
+                    return [], 'Cookie host information is unavailable.'
+                if not normalized_domains:
+                    return [], 'No cookie domains are configured.'
+                where_parts = [
+                    '(lower(host_key) = ? OR lower(host_key) = ? OR lower(host_key) LIKE ?)'
+                    for _domain in normalized_domains
+                ]
+                query += f' WHERE {" OR ".join(where_parts)}'
+                params = tuple(
+                    value
+                    for domain in normalized_domains
+                    for value in (domain, f'.{domain}', f'%.{domain}')
+                )
+                if 'name' in available_columns:
                     query += ' ORDER BY host_key, name'
 
                 rows = cursor.execute(query, params).fetchall()

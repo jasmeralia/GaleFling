@@ -1005,7 +1005,7 @@ def test_profile_seeds_device_token_after_import(monkeypatch, tmp_path):
     assert "hostname.endsWith('.' + siteHost)" in source
 
 
-def test_profile_token_script_rejects_lookalike_hosts(monkeypatch, tmp_path):
+def test_profile_token_script_rejects_lookalike_hosts(qapp, monkeypatch, tmp_path):
     _, collection = _prepare_import(monkeypatch, tmp_path)
 
     class OnlyFansDomainPlatform(ConcreteWebViewPlatform):

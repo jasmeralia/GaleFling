@@ -550,8 +550,6 @@ class PostComposer(QWidget):
 
         if self._media_paths:
             self._last_image_dir = str(self._media_paths[-1].parent)
-        self._video_landscape_cache.clear()
-        self._image_landscape_cache.clear()
 
         self._refresh_media_list()
         self._emit_media_changed()

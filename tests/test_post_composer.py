@@ -216,6 +216,21 @@ class TestMultiAttachment:
         """Empty by default."""
         assert composer.get_media_paths() == []
 
+    def test_choose_media_refreshes_after_file_picker_selection(
+        self, composer, monkeypatch, tmp_path
+    ):
+        media_path = tmp_path / 'photo.jpg'
+        media_path.write_bytes(b'not a valid image')
+        monkeypatch.setattr(
+            'src.gui.post_composer.QFileDialog.getOpenFileNames',
+            lambda *_args, **_kwargs: ([str(media_path)], ''),
+        )
+
+        composer._choose_media()
+
+        assert composer.get_media_paths() == [media_path]
+        assert len(composer._media_item_rows) == 1
+
     def test_set_media_paths(self, composer):
         """Can set multiple paths."""
         with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as f1:

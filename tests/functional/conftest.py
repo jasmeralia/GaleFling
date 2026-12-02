@@ -165,17 +165,6 @@ def ensure_onlyfans_session(data_dir) -> str:
         )
 
 
-def skip_if_no_cookie_dbs(data_dir, account_ids: list[str], platform_name: str) -> list[str]:
-    """Return account IDs with cookie databases; skip if none are present."""
-    from pathlib import Path
-
-    root = Path(data_dir) / 'webprofiles'
-    found = [account_id for account_id in account_ids if (root / account_id / 'Cookies').is_file()]
-    if not found:
-        pytest.skip(f'No {platform_name} cookie databases found')
-    return found
-
-
 class _RendererCrashMonitor:
     """Record renderer terminations from every WebEngine page seen by a test."""
 
@@ -373,7 +362,7 @@ def pytest_addoption(parser) -> None:
         '--run-disabled-platforms',
         action='store_true',
         default=False,
-        help='Include functional tests for product-disabled platforms (e.g. Snapchat)',
+        help='Include functional tests for product-disabled platforms',
     )
     parser.addoption(
         LEAVE_ARTIFACTS_OPTION,
@@ -429,7 +418,7 @@ def pytest_collection_modifyitems(config, items) -> None:
     skip = pytest.mark.skip(
         reason=(
             'Platform disabled in the product; pass --run-disabled-platforms to include '
-            '(Snapchat, OnlyFans and Fansly WebView tests are retained for reference)'
+            '(OnlyFans and Fansly WebView tests are retained for reference)'
         )
     )
     for item in items:
@@ -682,12 +671,3 @@ def meta_facebook_credentials():
     if not all(creds.values()):
         pytest.skip('Meta Facebook Page credentials not configured')
     return RedactedCredentials(creds)
-
-
-@pytest.fixture
-def snapchat_credentials():
-    username = os.environ.get('SNAPCHAT_USERNAME')
-    password = os.environ.get('SNAPCHAT_PASSWORD')
-    if not username or not password:
-        pytest.skip('Snapchat credentials not configured')
-    return RedactedCredentials({'username': username, 'password': password})

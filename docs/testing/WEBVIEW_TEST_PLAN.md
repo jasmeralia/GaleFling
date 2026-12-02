@@ -1,5 +1,7 @@
 # WebView Functional Testing — Multi-Phase Plan
 
+> **Historical plan:** Snapchat platform code, media transforms, and functional tests were removed from GaleFling. Snapchat-specific procedures below are retained as investigation history only and cannot be run against the current code.
+
 **Status:** Phases 1 and 3 implemented; Phases 2 and 5 in progress; Phases 4, 6–7 not started
 **Created:** 2026-08-10
 **Last updated:** 2026-08-11 (OnlyFans auth + checkbox scope)
@@ -28,7 +30,7 @@ it narrows the gap so Windows testing can be targeted and infrequent.
 |---|---|
 | Sessions not persisting | **Root-caused and fixed.** Every WebView ran in an off-the-record profile, because `setPage()` does not pass ownership to Python and the page was garbage-collected, so no cookie database was ever written. Retest remaining reports before assuming they survive. Durability across a process boundary is still unproven — see Phase 6. |
 | Checkbox clicks not registering | **Closed for OnlyFans login.** The 2FA checkbox that motivated the injected fix is unreachable: GaleFling no longer logs in to OnlyFans (auth.json import only). No composer checkbox defect has been reproduced by functional tests. Phase 6 does **not** include standing OnlyFans checkbox coverage — add interaction tests only if a future functional test (e.g. mutating post with PPV/schedule options) demonstrates a real failure. FetLife login still has a separate remember-me checkbox fix. |
-| Renderer crashes | **Open, but no longer Snapchat-shaped.** A genuine navigation loop was found and fixed in `SnapchatPlatform`; with it fixed the app renders on Chromium 140 with no crash. Snapchat itself is now disabled (no automatable posting surface), so this class needs a different subject. |
+| Renderer crashes | **Open, but no longer Snapchat-shaped.** A genuine navigation loop was found and fixed in `SnapchatPlatform`; with it fixed the app renders on Chromium 140 with no crash. Snapchat itself has since been removed from the app (no automatable posting surface), so this class needs a different subject. |
 
 OnlyFans authentication changed materially in the same period: its login form is gated
 by reCAPTCHA Enterprise, which rejects embedded browsers regardless of credentials, so
@@ -76,8 +78,8 @@ determine whether the WebView2 migration is still necessary before anyone starts
 ### Background
 
 `pytest.skip` appears ~20 times across `tests/functional/test_webview_*.py` for
-conditions that are defects, not environment gaps. The worst case is
-`test_webview_snapchat.py::test_video_upload_accessible`: a renderer crash makes
+conditions that are defects, not environment gaps. The worst case was the now-removed
+Snapchat video-upload probe: a renderer crash makes
 `run_js` return `None`, which is caught and reported as
 `pytest.skip('JS execution unavailable — needs real display with WebGL')`.
 **The blocker in issue #1 currently classifies itself as an environment limitation and
@@ -101,7 +103,8 @@ marker already deselects every one of these tests.
 3. `tests/functional/conftest.py` — add an autouse fixture that registers a
    `renderProcessTerminated` handler and fails any test whose renderer died,
    regardless of what else the test asserted.
-4. Convert every non-credential skip in `test_webview_{snapchat,onlyfans,fansly,fetlife,sessions}.py`
+4. Convert every non-credential skip in the retained
+   `test_webview_{onlyfans,fansly,fetlife,sessions}.py` modules
    to `fail_or_skip`. **Leave the credential fixtures alone** — absent credentials
    remain a legitimate skip.
 5. `docs/testing/FUNCTIONAL_TESTING.md` — document strict mode and the new targets.
@@ -136,8 +139,8 @@ largest item on the roadmap.
 **Cost:** Hours. Read-only; commits nothing.
 
 > **A crash fix does not make Snapchat work.** Snapchat's web app has no real
-> composer: `SNAPCHAT_SPECS` sets `supports_images=False` and `supports_text=False`,
-> the only path is a single video upload (MP4, ≤60 s, ≤50 MB), and static images are
+> image or text composer; at the time, its only posting path was a single video upload
+> (MP4, ≤60 s, ≤50 MB), and static images were
 > converted to MP4 to fit it. Text captions are ignored outright. Surviving the
 > renderer crash is necessary but nowhere near sufficient, so do not count Snapchat as
 > a success case when deciding whether issue #1 can close — and weigh that before
@@ -183,8 +186,8 @@ Inspecting the rendered, authenticated app found **no way to post**:
   profile links that matched incidentally on "snap" in `snapchat.com`.
 
 What renders is a **chat client**: conversation list, chat panes, Discover-style
-entries. `SNAPCHAT_SPECS` already declares `supports_images=False` and
-`supports_text=False`, leaving a single video upload as the only intended path — and
+entries. The app then allowed only video uploads for Snapchat, leaving that as the only
+intended path — and
 that upload control does not exist in the web app.
 
 **Correction — posting does exist, but only interactively.** Verified by hand the same
@@ -201,8 +204,9 @@ signed driver on Windows), capture that runs in real time so a 60-second video t
 seconds, and synthetic interaction with a camera UI — close to the shape of automation
 platforms actively detect.
 
-**Snapchat is therefore disabled in the application** (`SNAPCHAT_SPECS.available =
-False`) rather than left as a broken target. This reframes the phase: the renderer crash
+**Snapchat was subsequently removed from the application** rather than left as a broken
+target. At the time of this investigation it had been disabled for users. This reframes
+the phase: the renderer crash
 was never the blocker for Snapchat posting. **Do not fund Phase 4 GPU passthrough on
 Snapchat's behalf.** Its remaining value to Phase 2 is as a crash test case, and the
 crash-loop it exhibited turned out to be a navigation loop in GaleFling's own code.
@@ -217,22 +221,15 @@ issue #1 may itself be loop-shaped rather than a Chromium fault.
 
 1. Re-run against the **fixed platform path** and confirm the app renders without a 429.
    Until that passes, nothing downstream is measuring Chromium.
-2. Run with a **live session** — the logged-out probe is not a valid test, because
-   Snapchat bounces logged-out users away from the crashing bundle. `GALEFLING_DATA_DIR`
-   no longer needs setting; the suite resolves the platform's own profile directory:
-   ```bash
-   GALEFLING_STRICT_FUNCTIONAL=1 ./scripts/run-with-desktop-session.sh \
-     .venv/bin/python -m pytest tests/functional/test_webview_snapchat.py -m functional -v
-   ```
-3. Drive the full SSO flow via `login_snapchat` in `tests/functional/webview_helpers.py`
-   so the `web.snapchat.com/#ticket=<token>` redirect executes — that is the path that
-   crash-looped 82 times in the recorded session.
-4. Instrument `renderProcessTerminated` with status, exit code, URL, and time since
+2. The Snapchat-specific authenticated rerun and `login_snapchat` helper described in
+   earlier revisions are archived history; Snapchat support and its functional tests
+   have since been removed, so those steps are no longer runnable.
+3. Instrument `renderProcessTerminated` with status, exit code, URL, and time since
    `loadFinished`. The historical signature is `STATUS_ACCESS_VIOLATION` /
    `-1073741819` at ~1200 ms (variance < 20 ms).
-5. Repeat ≥10 cycles — the original was highly reproducible, so a single clean run
+4. Repeat ≥10 cycles — the original was highly reproducible, so a single clean run
    proves little. Space the cycles: rapid repetition is what triggered the 429s above.
-6. Record the result in this document and on issue #1.
+5. Record the result in this document and on issue #1.
 
 > **Rate limiting is a real constraint on this phase.** Snapchat throttles per session
 > or account, and a throttled response is served *from the web-app URL* with an HTTP
@@ -414,7 +411,7 @@ Do not perform the BIOS change before this phase reports. It may prove unnecessa
 **Prerequisites:** Phase 1.
 **Status:** **In progress.** The shared infrastructure landed 2026-08-11 —
 `webview_helpers.create_webview()` delegates to `BaseWebViewPlatform.create_webview()`,
-and login helpers remain as test-only harnesses for Fansly/FetLife/Snapchat session
+and login helpers remain as test-only harnesses for Fansly/FetLife session
 refresh (no platform has an automated login path). What is *not* finished is the
 per-platform-family pass: each family's tests have to be read and confirmed to drive
 shipped code rather than a copy of it.
@@ -431,7 +428,7 @@ testing their own composer logic.
 | FetLife (WebView) | Yes | Yes — full suite, incl. mutating. Post-conditions re-tightened 2026-08-12 (below); the tightened assertions are **not yet re-run live** |
 | Fansly (WebView) | Yes | Yes — incl. mutating text, image, and video posts |
 | OnlyFans (WebView) | Yes — injection and selector rerouted | **No** |
-| Snapchat (WebView) | n/a — `disabled_platform` | n/a |
+| Snapchat (WebView) | Removed from app | Historical only |
 
 > **The OnlyFans reroute is a live question, not a cleanup.** The test previously
 > injected with `execCommand('insertText')`; shipped `_inject_text()` assigns

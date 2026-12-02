@@ -770,7 +770,6 @@ class ImagePreviewDialog(QDialog):
         self._max_parallel_previews = max(1, max_parallel_previews)
         self._existing_paths = self._normalize_existing_paths(existing_paths)
         self._is_video = all(_is_video(path) for path in self._media_paths)
-        self._has_video_tabs = self._is_video
         self._closing = False
         self._pending_close_code = QDialog.DialogCode.Rejected
         self._pending_shutdown_tabs = 0
@@ -799,17 +798,6 @@ class ImagePreviewDialog(QDialog):
             platform_tabs: list[ImagePreviewTab | VideoPreviewTab] = []
             cached_list = self._existing_paths.get(platform, [])
             platform_media_paths = list(self._media_paths)
-            if (
-                len(platform_media_paths) > 1
-                and len(cached_list) >= len(platform_media_paths)
-                and cached_list[0] is not None
-                and all(path == cached_list[0] for path in cached_list[: len(platform_media_paths)])
-                and _is_video(cached_list[0])
-                and all(not _is_video(path) for path in platform_media_paths)
-            ):
-                # Snapchat-style single converted video should only render one attachment tab.
-                platform_media_paths = [platform_media_paths[0]]
-                cached_list = [cached_list[0]]
             attachment_tab_widget: QTabWidget | None = None
             use_attachment_tabs = len(platform_media_paths) > 1
             if use_attachment_tabs:
@@ -820,17 +808,14 @@ class ImagePreviewDialog(QDialog):
 
             for idx, media_path in enumerate(platform_media_paths):
                 cached_path = cached_list[idx] if idx < len(cached_list) else None
-                cached_is_video = bool(cached_path and _is_video(cached_path))
                 media_is_video = _is_video(media_path)
-                if media_is_video or cached_is_video:
-                    source_path = media_path if media_is_video else (cached_path or media_path)
+                if media_is_video:
                     preview_tab: ImagePreviewTab | VideoPreviewTab = VideoPreviewTab(
-                        source_path,
+                        media_path,
                         specs,
                         self,
                         cached_path=cached_path,
                     )
-                    self._has_video_tabs = True
                 else:
                     preview_tab = ImagePreviewTab(media_path, specs, self, cached_path=cached_path)
                 platform_tabs.append(preview_tab)
@@ -851,11 +836,6 @@ class ImagePreviewDialog(QDialog):
                 '<i>Videos are automatically resized and compressed for each platform. '
                 'Aspect ratios are preserved as best as possible within platform limitations. '
                 'Output format is MP4 (H.264).</i>'
-            )
-        elif self._has_video_tabs:
-            info_text = (
-                '<i>This preview includes both image and video outputs. '
-                'Video-only platforms display their converted MP4 output.</i>'
             )
         else:
             info_text = (

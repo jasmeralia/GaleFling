@@ -4,8 +4,7 @@ These tests verify that WebView platforms have valid session cookies
 stored in the GaleFling data directory. They exercise the same session
 checking logic that the app uses to determine login status.
 
-Requires GALEFLING_DATA_DIR in .env pointing to the GaleFling AppData directory.
-Export via Settings > Advanced > Export Test Config.
+Uses the platform's default application data directory unless GALEFLING_DATA_DIR overrides it.
 """
 
 from pathlib import Path
@@ -16,51 +15,13 @@ import pytest
 from src.platforms.fansly import FanslyPlatform
 from src.platforms.fetlife import FetLifePlatform
 from src.platforms.onlyfans import OnlyFansPlatform
-from src.platforms.snapchat import SnapchatPlatform
-from tests.functional.conftest import skip_if_no_cookie_db, skip_if_no_cookie_dbs
+from tests.functional.conftest import skip_if_no_cookie_db
 
 # ── Helpers ──────────────────────────────────────────────────────────
 
 
 def _cookie_db_path(data_dir: Path, account_id: str) -> Path:
     return data_dir / 'webprofiles' / account_id / 'Cookies'
-
-
-# ── Snapchat ─────────────────────────────────────────────────────────
-
-
-@pytest.mark.functional
-@pytest.mark.non_mutating
-@pytest.mark.disabled_platform
-class TestSnapchatSession:
-    """Snapchat WebView session validation."""
-
-    def test_session_cookies_exist(self, galefling_data_dir):
-        """Verify that at least one Snapchat account has a cookie database."""
-        found = skip_if_no_cookie_dbs(galefling_data_dir, ['snapchat_1', 'snapchat_2'], 'Snapchat')
-        for account_id in found:
-            assert _cookie_db_path(galefling_data_dir, account_id).stat().st_size > 0
-
-    def test_has_valid_session(self, galefling_data_dir):
-        """Verify has_valid_session() returns True for accounts with cookies."""
-        found = skip_if_no_cookie_dbs(galefling_data_dir, ['snapchat_1', 'snapchat_2'], 'Snapchat')
-        for account_id in found:
-            platform = SnapchatPlatform(account_id=account_id)
-            with patch(
-                'src.platforms.base_webview.get_app_data_dir', return_value=galefling_data_dir
-            ):
-                assert platform.has_valid_session(), f'Snapchat session invalid for {account_id}'
-
-    def test_platform_specs(self, galefling_data_dir):
-        """Verify platform specs are consistent."""
-        platform = SnapchatPlatform(account_id='snapchat_1')
-        specs = platform.get_specs()
-        assert specs.platform_name == 'Snapchat'
-        assert specs.api_type == 'webview'
-        assert specs.auth_method == 'session_cookie'
-        assert specs.max_accounts == 2
-        assert not specs.supports_images
-        assert not specs.supports_text
 
 
 # ── OnlyFans ─────────────────────────────────────────────────────────

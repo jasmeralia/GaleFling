@@ -26,7 +26,7 @@ Core goals:
   - hosts WebView post-confirm tabs and statuses
 - `src/platforms/*`
   - API adapters (`twitter.py`, `bluesky.py`, `meta_instagram.py`, `meta_threads.py`, `meta_facebook_page.py`)
-  - WebView adapters (`snapchat.py`, `onlyfans.py`, `fansly.py`, `fetlife.py`)
+  - WebView adapters (`onlyfans.py`, `fansly.py`, `fetlife.py`)
 - `src/platforms/base_webview.py`
   - shared WebView profile/session mechanics
   - composer navigation and prefill hooks

@@ -3,6 +3,7 @@ import re
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,7 +13,12 @@ from PyQt6.QtWidgets import QDialog, QLabel, QMessageBox
 import src.gui.main_window as _main_window_module
 from src.core.scheduled_post_queue import ScheduledPostQueue
 from src.gui.main_window import MainWindow
-from src.utils.constants import MAX_MEDIA_ATTACHMENTS, AccountConfig, PostResult
+from src.utils.constants import (
+    MAX_MEDIA_ATTACHMENTS,
+    PLATFORM_SPECS_MAP,
+    AccountConfig,
+    PostResult,
+)
 
 
 class DummyAuthManager:
@@ -21,12 +27,12 @@ class DummyAuthManager:
         twitter: bool,
         bluesky: bool,
         bluesky_alt: bool = False,
-        snapchat: bool = False,
+        fetlife: bool = False,
     ):
         self._twitter = twitter
         self._bluesky = bluesky
         self._bluesky_alt = bluesky_alt
-        self._snapchat = snapchat
+        self._fetlife = fetlife
 
     # Phase 1 account-based API
     def get_accounts(self) -> list[AccountConfig]:
@@ -55,12 +61,12 @@ class DummyAuthManager:
                     profile_name='alt.bsky.social',
                 )
             )
-        if self._snapchat:
+        if self._fetlife:
             accounts.append(
                 AccountConfig(
-                    platform_id='snapchat',
-                    account_id='snapchat_1',
-                    profile_name='snap-user',
+                    platform_id='fetlife',
+                    account_id='fetlife_1',
+                    profile_name='fet-user',
                 )
             )
         return accounts
@@ -112,8 +118,6 @@ class DummyConfig:
         self.auto_check_updates = False
         self.allow_prerelease_updates = False
         self.window_geometry = {'x': 0, 'y': 0, 'width': 800, 'height': 600}
-        self.snapchat_landscape_mode = 'crop'
-        self.snapchat_multi_image_mode = 'first'
         self.preview_worker_count = 2
         self.log_upload_endpoint = 'https://example.invalid'
         self.log_upload_enabled = True
@@ -558,75 +562,6 @@ def test_successful_post_clears_draft_and_processed_images(qtbot, tmp_path, monk
     assert not draft_path.exists()
 
 
-def test_on_api_post_finished_snapchat_multi_uses_single_converted_media(
-    qtbot, monkeypatch, tmp_path
-):
-    class DummyPanel:
-        def __init__(self, *_args, **_kwargs):
-            pass
-
-        def exec(self):
-            return 0
-
-        def get_results(self):
-            return []
-
-    class DummyResultsDialog:
-        def __init__(self, *_args, **_kwargs):
-            self.send_logs_requested = False
-
-        def exec(self):
-            return 0
-
-    class DummySnapchatPlatform:
-        def __init__(self):
-            self.account_id = 'snapchat_1'
-            self.prepared_media = None
-
-        def prepare_post(self, _text, media_paths):
-            self.prepared_media = media_paths
-
-    monkeypatch.setattr('src.gui.main_window.WebViewPanel', DummyPanel)
-    monkeypatch.setattr('src.gui.main_window.ResultsDialog', DummyResultsDialog)
-
-    window = DummyMainWindow(
-        DummyConfig(selected=['snapchat_1']),
-        DummyAuthManager(True, False, snapchat=True),
-    )
-    qtbot.addWidget(window)
-    window._apply_dialog_theme = lambda _dialog: None
-    window._composer.set_snapchat_multi_image_mode('slideshow')
-
-    original_1 = tmp_path / 'img1.png'
-    original_2 = tmp_path / 'img2.png'
-    original_1.write_bytes(b'fake1')
-    original_2.write_bytes(b'fake2')
-    converted = tmp_path / 'snapchat.mp4'
-    converted.write_bytes(b'mp4')
-
-    snapchat_platform = DummySnapchatPlatform()
-    window._pending_webview_platforms = [snapchat_platform]
-    window._pending_text = 'hello'
-    window._pending_media_paths = [original_1, original_2]
-    window._processed_media = {'snapchat': [converted, converted]}
-
-    window._on_api_post_finished([])
-
-    assert snapchat_platform.prepared_media == [converted]
-
-
-def test_missing_processed_platforms_dedupes_bluesky(qtbot):
-    window = DummyMainWindow(
-        DummyConfig(selected=['bluesky_1', 'bluesky_alt']),
-        DummyAuthManager(False, True, True),
-    )
-    qtbot.addWidget(window)
-
-    missing = window._get_missing_processed_platforms(['bluesky_1', 'bluesky_alt'])
-
-    assert missing == ['bluesky']
-
-
 def test_test_connections_message_includes_usernames(qtbot, monkeypatch):
     class DummyPlatform:
         def __init__(self, success, error=None, name=''):
@@ -972,37 +907,10 @@ def test_format_restriction_allows_convertible_static_webp(qtbot, monkeypatch, t
     assert captured['restricted'] == set()
 
 
-def test_count_restriction_keeps_snapchat_enabled_for_multiple_images(qtbot, monkeypatch, tmp_path):
-    captured = {}
-
-    window = DummyMainWindow(
-        DummyConfig(selected=['twitter_1', 'snapchat_1']),
-        DummyAuthManager(True, False, snapchat=True),
-    )
-    qtbot.addWidget(window)
-
-    monkeypatch.setattr(window, '_sync_composer_platform_state', lambda: None)
-    monkeypatch.setattr(
-        window._platform_selector,
-        'set_count_restriction',
-        lambda restricted, notice_text='': captured.update(
-            {'restricted': set(restricted), 'notice': notice_text}
-        ),
-    )
-
-    media_1 = tmp_path / 'img1.png'
-    media_2 = tmp_path / 'img2.png'
-    media_1.write_bytes(b'fake1')
-    media_2.write_bytes(b'fake2')
-    window._apply_count_restriction([media_1, media_2])
-
-    assert 'snapchat_1' not in captured['restricted']
-
-
 def test_format_restriction_notice_shows_in_composer(qtbot, monkeypatch, tmp_path):
     window = DummyMainWindow(
-        DummyConfig(selected=['twitter_1', 'snapchat_1']),
-        DummyAuthManager(True, False, snapchat=True),
+        DummyConfig(selected=['twitter_1', 'fetlife_1']),
+        DummyAuthManager(True, False, fetlife=True),
     )
     qtbot.addWidget(window)
 
@@ -1019,8 +927,8 @@ def test_format_restriction_notice_shows_in_composer(qtbot, monkeypatch, tmp_pat
 
 def test_count_restriction_notice_shows_in_composer(qtbot, tmp_path):
     window = DummyMainWindow(
-        DummyConfig(selected=['twitter_1', 'snapchat_1']),
-        DummyAuthManager(True, False, snapchat=True),
+        DummyConfig(selected=['twitter_1', 'fetlife_1']),
+        DummyAuthManager(True, False, fetlife=True),
     )
     qtbot.addWidget(window)
 
@@ -1033,6 +941,64 @@ def test_count_restriction_notice_shows_in_composer(qtbot, tmp_path):
 
     assert not window._composer._count_restriction_notice.isHidden()
     assert 'attachments' in window._composer._count_restriction_notice.text().lower()
+
+
+def test_missing_processed_platforms_dedupes_bluesky(qtbot):
+    window = DummyMainWindow(
+        DummyConfig(selected=['bluesky_1', 'bluesky_alt']),
+        DummyAuthManager(False, True, True),
+    )
+    qtbot.addWidget(window)
+
+    assert window._get_missing_processed_platforms(['bluesky_1', 'bluesky_alt']) == ['bluesky']
+
+
+def test_webview_post_uses_original_media_when_no_processed_copy_exists(
+    qtbot, monkeypatch, tmp_path
+):
+    class DummyPlatform:
+        account_id = 'fetlife_1'
+
+        def prepare_post(self, text, media_paths):
+            self.prepared = text, media_paths
+
+    class DummyPanel:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+        def get_results(self):
+            return []
+
+    class DummyResultsDialog:
+        send_logs_requested = False
+
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr('src.gui.main_window.WebViewPanel', DummyPanel)
+    monkeypatch.setattr('src.gui.main_window.ResultsDialog', DummyResultsDialog)
+
+    window = DummyMainWindow(DummyConfig(), DummyAuthManager(False, False, fetlife=True))
+    qtbot.addWidget(window)
+    window._apply_dialog_theme = lambda _dialog: None
+    window._clear_composer_after_success = lambda: None
+    source_media = tmp_path / 'source.png'
+    source_media.write_bytes(b'image')
+    platform = DummyPlatform()
+    window._pending_webview_platforms = [platform]
+    window._pending_text = 'caption'
+    window._pending_media_paths = [source_media]
+    window._processed_media = {}
+
+    window._on_api_post_finished([])
+
+    assert platform.prepared == ('caption', [source_media])
 
 
 def test_show_message_box_applies_theme(qtbot, monkeypatch):
@@ -1150,162 +1116,6 @@ def test_show_media_preview_logs_send_on_error(qtbot, monkeypatch, tmp_path):
     window._show_media_preview([image_path], ['twitter'])
 
     assert called.get('sent') is True
-
-
-def test_show_media_preview_converts_single_image_for_snapchat(qtbot, monkeypatch, tmp_path):
-    calls = []
-    converted = tmp_path / 'snapchat_converted.mp4'
-    converted.write_bytes(b'mp4')
-
-    class PreviewDialog:
-        Accepted = 1
-
-        def __init__(self, image_path, platforms, _parent=None, existing_paths=None):
-            self.had_errors = False
-            self._platforms = list(platforms)
-            self._image_path = image_path
-            calls.append(self._platforms)
-
-        def exec(self):
-            return self.Accepted
-
-        def get_processed_paths(self):
-            output = {}
-            for platform in self._platforms:
-                if platform == 'snapchat':
-                    path = converted
-                else:
-                    path = self._image_path.with_name(f'processed_{platform}.png')
-                    path.write_bytes(b'processed')
-                output[platform] = path
-            return output
-
-    monkeypatch.setattr('src.gui.main_window.ImagePreviewDialog', PreviewDialog)
-    monkeypatch.setattr('src.gui.main_window.is_animated_gif', lambda _path: False)
-    monkeypatch.setattr(
-        'src.gui.main_window.convert_image_to_video',
-        lambda _image_path, _specs, **_kwargs: converted,
-    )
-
-    window = DummyMainWindow(
-        DummyConfig(selected=['twitter_1', 'snapchat_1']),
-        DummyAuthManager(True, False, snapchat=True),
-    )
-    qtbot.addWidget(window)
-
-    image_path = tmp_path / 'image.png'
-    image_path.write_bytes(b'fake')
-    window._show_media_preview([image_path], ['twitter_1', 'snapchat_1'])
-
-    assert calls == [['twitter', 'snapchat']]
-    assert window._processed_media['snapchat'][0] == converted
-    assert window._processed_media['twitter'][0].exists()
-
-
-def test_show_media_preview_converts_multi_image_for_snapchat_first_mode(
-    qtbot, monkeypatch, tmp_path
-):
-    converted = tmp_path / 'snapchat_first.mp4'
-    converted.write_bytes(b'mp4')
-    calls = {'first': 0, 'slideshow': 0}
-
-    class PreviewDialog:
-        Accepted = 1
-
-        def __init__(self, *_args, **_kwargs):
-            self.had_errors = False
-
-        def exec(self):
-            return self.Accepted
-
-        def get_processed_media_paths(self):
-            return {}
-
-    monkeypatch.setattr('src.gui.main_window.ImagePreviewDialog', PreviewDialog)
-    monkeypatch.setattr(
-        'src.gui.main_window.convert_image_to_video',
-        lambda image_path, _specs, **_kwargs: (
-            calls.__setitem__('first', calls['first'] + 1) or converted
-            if image_path.name == 'image1.png'
-            else (_ for _ in ()).throw(AssertionError('Only first image should be converted'))
-        ),
-    )
-    monkeypatch.setattr(
-        'src.gui.main_window.convert_images_to_video_slideshow',
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError('Slideshow conversion should not be used in first-image mode')
-        ),
-    )
-
-    config = DummyConfig(selected=['snapchat_1'])
-    config.snapchat_multi_image_mode = 'first'
-    window = DummyMainWindow(config, DummyAuthManager(True, False, snapchat=True))
-    qtbot.addWidget(window)
-    window._composer.set_snapchat_multi_image_mode('first')
-
-    media_1 = tmp_path / 'image1.png'
-    media_2 = tmp_path / 'image2.png'
-    media_1.write_bytes(b'fake1')
-    media_2.write_bytes(b'fake2')
-
-    window._show_media_preview([media_1, media_2], ['snapchat_1'])
-
-    assert calls['first'] == 1
-    assert calls['slideshow'] == 0
-    assert window._processed_media['snapchat'] == [converted, converted]
-
-
-def test_show_media_preview_converts_multi_image_for_snapchat_slideshow(
-    qtbot, monkeypatch, tmp_path
-):
-    converted = tmp_path / 'snapchat_slideshow.mp4'
-    converted.write_bytes(b'mp4')
-    calls = {'first': 0, 'slideshow': 0}
-
-    class PreviewDialog:
-        Accepted = 1
-
-        def __init__(self, *_args, **_kwargs):
-            self.had_errors = False
-
-        def exec(self):
-            return self.Accepted
-
-        def get_processed_media_paths(self):
-            return {}
-
-    monkeypatch.setattr('src.gui.main_window.ImagePreviewDialog', PreviewDialog)
-    monkeypatch.setattr(
-        'src.gui.main_window.convert_image_to_video',
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError('First-image conversion should not be used in slideshow mode')
-        ),
-    )
-    monkeypatch.setattr(
-        'src.gui.main_window.convert_images_to_video_slideshow',
-        lambda image_paths, _specs, **_kwargs: (
-            calls.__setitem__('slideshow', calls['slideshow'] + 1) or converted
-            if len(image_paths) == 2
-            else (_ for _ in ()).throw(AssertionError('Expected both images for slideshow'))
-        ),
-    )
-
-    config = DummyConfig(selected=['snapchat_1'])
-    config.snapchat_multi_image_mode = 'slideshow'
-    window = DummyMainWindow(config, DummyAuthManager(True, False, snapchat=True))
-    qtbot.addWidget(window)
-    window._composer.set_snapchat_multi_image_mode('slideshow')
-
-    media_1 = tmp_path / 'image1.png'
-    media_2 = tmp_path / 'image2.png'
-    media_1.write_bytes(b'fake1')
-    media_2.write_bytes(b'fake2')
-
-    window._show_media_preview([media_1, media_2], ['snapchat_1'])
-
-    assert calls['first'] == 0
-    assert calls['slideshow'] == 1
-    assert window._processed_media['snapchat'] == [converted, converted]
 
 
 def test_show_media_preview_missing_first_media_stays_missing(qtbot, monkeypatch, tmp_path):
@@ -1442,26 +1252,6 @@ def test_main_window_disable_when_unchecked(qtbot):
     assert not window._composer._choose_btn.isEnabled()
 
 
-def test_snapchat_landscape_mode_persists_from_composer(qtbot):
-    config = DummyConfig(selected=['twitter_1'])
-    window = DummyMainWindow(config, DummyAuthManager(True, False))
-    qtbot.addWidget(window)
-
-    window._composer.set_snapchat_landscape_mode('rotate')
-
-    assert config.snapchat_landscape_mode == 'rotate'
-
-
-def test_snapchat_multi_image_mode_persists_from_composer(qtbot):
-    config = DummyConfig(selected=['snapchat_1'])
-    window = DummyMainWindow(config, DummyAuthManager(True, False, snapchat=True))
-    qtbot.addWidget(window)
-
-    window._composer.set_snapchat_multi_image_mode('slideshow')
-
-    assert config.snapchat_multi_image_mode == 'slideshow'
-
-
 def test_check_first_run_schedules_setup_for_empty_accounts(qtbot, monkeypatch):
     scheduled = []
     monkeypatch.setattr(
@@ -1476,6 +1266,57 @@ def test_check_first_run_schedules_setup_for_empty_accounts(qtbot, monkeypatch):
 
     assert len(scheduled) == 1
     assert scheduled[0][0] == 100
+
+
+def test_check_first_run_schedules_setup_for_unsupported_accounts(qtbot, monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(
+        'src.gui.main_window.QTimer.singleShot',
+        lambda ms, fn: scheduled.append((ms, fn)),
+    )
+    auth_manager = DummyAuthManager(False, False)
+    auth_manager.get_accounts = lambda: [
+        AccountConfig(platform_id='snapchat', account_id='snapchat_1', profile_name='legacyuser')
+    ]
+    window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
+    qtbot.addWidget(window)
+
+    assert MainWindow._available_accounts(window) == []
+    MainWindow._check_first_run(window)
+
+    assert len(scheduled) == 1
+    assert scheduled[0][0] == 100
+
+
+def test_check_first_run_does_not_schedule_for_paused_registered_platform(qtbot, monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(
+        'src.gui.main_window.QTimer.singleShot',
+        lambda ms, fn: scheduled.append((ms, fn)),
+    )
+    monkeypatch.setitem(
+        PLATFORM_SPECS_MAP,
+        'onlyfans',
+        replace(PLATFORM_SPECS_MAP['onlyfans'], available=False),
+    )
+    auth_manager = DummyAuthManager(False, False)
+    auth_manager.get_accounts = lambda: [AccountConfig('onlyfans', 'onlyfans_1', 'legacyuser')]
+    window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
+    qtbot.addWidget(window)
+
+    MainWindow._check_first_run(window)
+
+    assert scheduled == []
+
+
+def test_scheduler_bootstrap_starts_with_only_unregistered_account(qtbot):
+    auth_manager = DummyAuthManager(False, False)
+    auth_manager.get_accounts = lambda: [AccountConfig('snapchat', 'snapchat_1', 'x')]
+    window = DummyMainWindow(DummyConfig(selected=[]), auth_manager)
+    qtbot.addWidget(window)
+
+    assert window._scheduler_bootstrap_timer.isActive()
+    window._scheduler_bootstrap_timer.stop()
 
 
 def test_show_setup_wizard_defers_to_impl(qtbot, monkeypatch):
@@ -1836,12 +1677,12 @@ def test_schedule_current_post_saves_queue_clears_composer_and_toasts(qtbot, mon
 def test_schedule_current_post_rejects_webview_platform(qtbot, monkeypatch):
     messages = []
     window = DummyMainWindow(
-        DummyConfig(selected=['snapchat_1']), DummyAuthManager(False, False, snapchat=True)
+        DummyConfig(selected=['fetlife_1']), DummyAuthManager(False, False, fetlife=True)
     )
     qtbot.addWidget(window)
     window._scheduler_bootstrap_timer.stop()
     window._composer.set_text('caption')
-    monkeypatch.setattr(window, '_get_selected_enabled_platforms', lambda: ['snapchat_1'])
+    monkeypatch.setattr(window, '_get_selected_enabled_platforms', lambda: ['fetlife_1'])
     monkeypatch.setattr(
         window,
         '_show_message_box',

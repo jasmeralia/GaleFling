@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from PIL import Image
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDialog, QLabel
+from PyQt6.QtWidgets import QDialog, QLabel, QTabWidget
 
 from src.core.image_processor import ProcessedImage
 from src.core.video_processor import ProcessedVideo, VideoInfo
@@ -23,7 +23,7 @@ from src.gui.image_preview_tabs import (
     _ImageProcessWorker,
     _VideoProcessWorker,
 )
-from src.utils.constants import SNAPCHAT_SPECS, TWITTER_SPECS
+from src.utils.constants import TWITTER_SPECS
 
 
 def _write_image(path: Path, size=(10, 10), color=(255, 0, 0)) -> Path:
@@ -75,6 +75,29 @@ def test_preview_dialog_with_cached_paths_enables_ok(qtbot, tmp_path):
     assert paths['bluesky'] == cached_bs
 
 
+def test_preview_dialog_with_multiple_cached_attachments(qtbot, tmp_path):
+    img1 = _write_image(tmp_path / 'original1.png')
+    img2 = _write_image(tmp_path / 'original2.png')
+    c1 = _write_image(tmp_path / 'cached1.png', size=(20, 20))
+    c2 = _write_image(tmp_path / 'cached2.png', size=(30, 30))
+
+    dialog = ImagePreviewDialog(
+        [img1, img2],
+        ['twitter'],
+        existing_paths={'twitter': [c1, c2]},
+    )
+    qtbot.addWidget(dialog)
+
+    assert len(dialog._tabs['twitter']) == 2
+    attachment_tabs = dialog._platform_attachment_tabs['twitter']
+    assert isinstance(attachment_tabs, QTabWidget)
+    assert [attachment_tabs.tabText(i) for i in range(attachment_tabs.count())] == [
+        'Attachment 1',
+        'Attachment 2',
+    ]
+    assert dialog.get_processed_media_paths()['twitter'] == [c1, c2]
+
+
 def test_preview_dialog_without_platforms_enables_ok(qtbot, tmp_path):
     original = _write_image(tmp_path / 'original.png')
 
@@ -84,9 +107,10 @@ def test_preview_dialog_without_platforms_enables_ok(qtbot, tmp_path):
     assert dialog._ok_btn.isEnabled()
 
 
-def test_preview_dialog_uses_video_tab_for_cached_video_output(qtbot, tmp_path, monkeypatch):
-    original = _write_image(tmp_path / 'original.png')
-    cached_video = tmp_path / 'snapchat_cached.mp4'
+def test_preview_dialog_uses_video_tab_for_video_source(qtbot, tmp_path, monkeypatch):
+    original_video = tmp_path / 'original.mp4'
+    original_video.write_bytes(b'mp4')
+    cached_video = tmp_path / 'twitter_cached.mp4'
     cached_video.write_bytes(b'mp4')
 
     monkeypatch.setattr('src.gui.image_preview_tabs.QtMultimediaModule', None)
@@ -96,38 +120,14 @@ def test_preview_dialog_uses_video_tab_for_cached_video_output(qtbot, tmp_path, 
     )
 
     dialog = ImagePreviewDialog(
-        original,
-        ['snapchat'],
-        existing_paths={'snapchat': cached_video},
+        original_video,
+        ['twitter'],
+        existing_paths={'twitter': cached_video},
     )
     qtbot.addWidget(dialog)
 
-    assert isinstance(dialog._tabs['snapchat'][0], VideoPreviewTab)
-    assert dialog._tabs['snapchat'][0].get_processed_path() == cached_video
-
-
-def test_preview_dialog_collapses_snapchat_multi_image_to_single_video_tab(
-    qtbot, tmp_path, monkeypatch
-):
-    original_1 = _write_image(tmp_path / 'original_1.png')
-    original_2 = _write_image(tmp_path / 'original_2.png')
-    cached_video = tmp_path / 'snapchat_cached.mp4'
-    cached_video.write_bytes(b'mp4')
-    monkeypatch.setattr('src.gui.image_preview_tabs.QtMultimediaModule', None)
-    monkeypatch.setattr('src.gui.image_preview_tabs.QtMultimediaWidgetsModule', None)
-    monkeypatch.setattr(
-        'src.core.video_processor.extract_thumbnail', lambda *_args, **_kwargs: None
-    )
-
-    dialog = ImagePreviewDialog(
-        [original_1, original_2],
-        ['snapchat'],
-        existing_paths={'snapchat': [cached_video, cached_video]},
-    )
-    qtbot.addWidget(dialog)
-
-    assert len(dialog._tabs['snapchat']) == 1
-    assert dialog._platform_attachment_tabs['snapchat'] is None
+    assert isinstance(dialog._tabs['twitter'][0], VideoPreviewTab)
+    assert dialog._tabs['twitter'][0].get_processed_path() == cached_video
 
 
 def test_cached_preview_scales_with_resize(qtbot, tmp_path):
@@ -158,7 +158,7 @@ def test_video_preview_tab_has_playback_controls(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr('src.gui.image_preview_tabs.QtMultimediaModule', None)
     monkeypatch.setattr('src.gui.image_preview_tabs.QtMultimediaWidgetsModule', None)
 
-    tab = VideoPreviewTab(video_path, SNAPCHAT_SPECS, cached_path=video_path)
+    tab = VideoPreviewTab(video_path, TWITTER_SPECS, cached_path=video_path)
     qtbot.addWidget(tab)
 
     assert tab._play_btn.text() == 'Play'
@@ -535,7 +535,7 @@ def test_video_process_worker_success_and_error_paths(tmp_path, monkeypatch):
         meets_requirements=True,
     )
 
-    worker = _VideoProcessWorker(video, SNAPCHAT_SPECS, generate_thumbnail=True)
+    worker = _VideoProcessWorker(video, TWITTER_SPECS, generate_thumbnail=True)
     finished = []
     errors = []
     worker.finished.connect(finished.append)
@@ -549,7 +549,7 @@ def test_video_process_worker_success_and_error_paths(tmp_path, monkeypatch):
     assert finished[0]['thumbnail'] == video
     assert errors == []
 
-    worker = _VideoProcessWorker(video, SNAPCHAT_SPECS, generate_thumbnail=False)
+    worker = _VideoProcessWorker(video, TWITTER_SPECS, generate_thumbnail=False)
     errors = []
     worker.error.connect(errors.append)
     monkeypatch.setattr(
@@ -564,7 +564,7 @@ def test_video_process_worker_success_and_error_paths(tmp_path, monkeypatch):
 def test_video_preview_tab_load_cached_fallback_text(qtbot, tmp_path, monkeypatch):
     video = tmp_path / 'cached.mp4'
     video.write_bytes(b'mp4')
-    tab = VideoPreviewTab(video, SNAPCHAT_SPECS, cached_path=video)
+    tab = VideoPreviewTab(video, TWITTER_SPECS, cached_path=video)
     qtbot.addWidget(tab)
 
     monkeypatch.setattr(tab, '_load_video_source', lambda _path: False)
@@ -583,7 +583,7 @@ def test_video_preview_tab_load_cached_deletes_thumbnail_after_use(qtbot, tmp_pa
     video.write_bytes(b'mp4')
     thumb = tmp_path / 'cached_vthumb.png'
     thumb.write_bytes(b'not a real png, existence is all that is checked')
-    tab = VideoPreviewTab(video, SNAPCHAT_SPECS, cached_path=video)
+    tab = VideoPreviewTab(video, TWITTER_SPECS, cached_path=video)
     qtbot.addWidget(tab)
 
     monkeypatch.setattr(tab, '_load_video_source', lambda _path: False)
@@ -605,7 +605,7 @@ def test_video_preview_tab_on_preview_ready_deletes_thumbnail_after_use(qtbot, t
         processed_info=_make_video_info(),
         meets_requirements=True,
     )
-    tab = VideoPreviewTab(video, SNAPCHAT_SPECS)
+    tab = VideoPreviewTab(video, TWITTER_SPECS)
     qtbot.addWidget(tab)
 
     tab._load_video_source = lambda _path: False  # no QtMultimedia backend
@@ -617,7 +617,7 @@ def test_video_preview_tab_on_preview_ready_deletes_thumbnail_after_use(qtbot, t
 def test_video_preview_tab_on_preview_ready_shutting_down_cleans_up_thumbnail(qtbot, tmp_path):
     thumb = tmp_path / 'input_vthumb.png'
     thumb.write_bytes(b'not a real png, existence is all that is checked')
-    tab = VideoPreviewTab(tmp_path / 'input.mp4', SNAPCHAT_SPECS)
+    tab = VideoPreviewTab(tmp_path / 'input.mp4', TWITTER_SPECS)
     qtbot.addWidget(tab)
 
     tab._shutting_down = True
@@ -709,7 +709,7 @@ def test_video_preview_tab_media_controls_and_shutdown_with_fake_multimedia(
 
     video = tmp_path / 'clip.mp4'
     video.write_bytes(b'mp4')
-    tab = VideoPreviewTab(video, SNAPCHAT_SPECS, cached_path=video)
+    tab = VideoPreviewTab(video, TWITTER_SPECS, cached_path=video)
     qtbot.addWidget(tab)
 
     assert tab._load_video_source(video) is True
@@ -740,7 +740,7 @@ def test_video_preview_tab_ready_and_error_paths(qtbot, tmp_path, monkeypatch):
     processed_video.write_bytes(b'mp4')
     thumb = _write_image(tmp_path / 'thumb.png')
 
-    tab = VideoPreviewTab(source_video, SNAPCHAT_SPECS)
+    tab = VideoPreviewTab(source_video, TWITTER_SPECS)
     qtbot.addWidget(tab)
     monkeypatch.setattr(tab, '_load_video_source', lambda _path: False)
 
@@ -763,7 +763,7 @@ def test_video_preview_tab_ready_and_error_paths(qtbot, tmp_path, monkeypatch):
     assert emitted == [True]
     assert 'Changes:' in tab._details_label.text()
 
-    tab = VideoPreviewTab(source_video, SNAPCHAT_SPECS)
+    tab = VideoPreviewTab(source_video, TWITTER_SPECS)
     qtbot.addWidget(tab)
     emitted = []
     tab.preview_done.connect(emitted.append)

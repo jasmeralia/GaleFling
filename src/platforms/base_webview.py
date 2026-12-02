@@ -208,11 +208,13 @@ class BaseWebViewPlatform(BasePlatform):
         for existing in scripts.find(_SESSION_TOKEN_SCRIPT_NAME):
             scripts.remove(existing)
 
-        host = json.dumps(cls.COOKIE_DOMAINS[0].lstrip('.'))
+        host = json.dumps(cls.COOKIE_DOMAINS[0].lstrip('.').lower())
         js = f"""
 (function () {{
     try {{
-        if (window.location.hostname.indexOf({host}) === -1) {{ return; }}
+        const siteHost = {host};
+        const hostname = window.location.hostname.toLowerCase();
+        if (hostname !== siteHost && !hostname.endsWith('.' + siteHost)) {{ return; }}
         window.localStorage.setItem('bcTokenSha', {json.dumps(token)});
     }} catch (e) {{ /* storage unavailable on this origin */ }}
 }})();
@@ -594,8 +596,12 @@ class BaseWebViewPlatform(BasePlatform):
             normalized = domain.strip().lower().lstrip('.')
             if not normalized:
                 continue
-            where_parts.append('lower(host_key) LIKE ?')
-            params.append(f'%{normalized}')
+            # COOKIE_DOMAINS are fixed platform constants, so the LIKE pattern
+            # cannot contain user-supplied SQL wildcard characters.
+            where_parts.append(
+                '(lower(host_key) = ? OR lower(host_key) = ? OR lower(host_key) LIKE ?)'
+            )
+            params.extend((normalized, f'.{normalized}', f'%.{normalized}'))
         return ' OR '.join(where_parts), tuple(params)
 
     def is_session_cookie(self, host: str, cookie_name: str) -> bool:

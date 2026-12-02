@@ -14,7 +14,7 @@ same platform adapters and media-processing outputs used by **Post Now**.
    data directory, clears the composer, and shows a confirmation toast.
 
 Twitter, Bluesky, Instagram, Threads, and Facebook Page accounts can be scheduled.
-Snapchat, OnlyFans, Fansly, and FetLife are excluded because their WebView posting flows
+OnlyFans, Fansly, and FetLife are excluded because their WebView posting flows
 require a person to confirm them.
 
 ## Manage the queue

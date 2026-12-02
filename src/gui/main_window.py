@@ -37,12 +37,7 @@ from src.core.logger import get_current_log_path, get_logger, reset_log_file
 from src.core.scheduled_post_queue import ScheduledPost, ScheduledPostQueue
 from src.core.smtp_utils import send_email
 from src.core.update_checker import check_for_updates
-from src.core.video_processor import (
-    convert_image_to_video,
-    convert_images_to_video_slideshow,
-    get_ffmpeg_version,
-    set_snapchat_landscape_mode,
-)
+from src.core.video_processor import get_ffmpeg_version
 from src.gui.image_preview_tabs import ImagePreviewDialog
 from src.gui.log_submit_dialog import LogSubmitDialog
 from src.gui.platform_selector import PlatformSelector
@@ -63,7 +58,6 @@ from src.platforms.meta_facebook_page import MetaFacebookPagePlatform
 from src.platforms.meta_instagram import MetaInstagramPlatform
 from src.platforms.meta_threads import MetaThreadsPlatform
 from src.platforms.onlyfans import OnlyFansPlatform
-from src.platforms.snapchat import SnapchatPlatform
 from src.platforms.twitter import TwitterPlatform
 from src.utils import tokens
 from src.utils.constants import (
@@ -501,7 +495,6 @@ class MainWindow(QMainWindow):
         'meta_instagram': lambda am, aid, pn: MetaInstagramPlatform(
             am, account_id=aid, profile_name=pn
         ),
-        'snapchat': lambda am, aid, pn: SnapchatPlatform(account_id=aid, profile_name=pn),
         'onlyfans': lambda am, aid, pn: OnlyFansPlatform(account_id=aid, profile_name=pn),
         'fansly': lambda am, aid, pn: FanslyPlatform(account_id=aid, profile_name=pn),
         'fetlife': lambda am, aid, pn: FetLifePlatform(account_id=aid, profile_name=pn),
@@ -518,7 +511,7 @@ class MainWindow(QMainWindow):
         self._platforms.clear()
         self._platform_groups.clear()
 
-        accounts = self._auth_manager.get_accounts()
+        accounts = self._available_accounts()
 
         # Fall back to Phase 0 hardcoded platforms if no accounts configured
         if not accounts:
@@ -536,11 +529,19 @@ class MainWindow(QMainWindow):
 
         for account in accounts:
             factory = self._PLATFORM_FACTORIES.get(account.platform_id)
-            if not factory:
-                continue
+            assert factory is not None
             platform = factory(self._auth_manager, account.account_id, account.profile_name)
             self._platforms[account.account_id] = platform
             self._platform_groups[account.account_id] = account.platform_id
+
+    def _available_accounts(self):
+        """Return configured accounts that the app can currently use."""
+        return [
+            account
+            for account in self._auth_manager.get_accounts()
+            if account.platform_id in self._PLATFORM_FACTORIES
+            and account.platform_id in PLATFORM_SPECS_MAP
+        ]
 
     def _init_ui(self):
         self.setWindowTitle(f'{APP_NAME} v{APP_VERSION}')
@@ -566,19 +567,6 @@ class MainWindow(QMainWindow):
         self._composer.media_changed.connect(self._on_media_changed)
         self._composer.preview_requested.connect(self._on_preview_requested)
         self._composer.schedule_requested.connect(self._schedule_current_post)
-        self._composer.snapchat_landscape_mode_changed.connect(
-            self._on_snapchat_landscape_mode_changed
-        )
-        self._composer.snapchat_multi_image_mode_changed.connect(
-            self._on_snapchat_multi_image_mode_changed
-        )
-        self._composer.set_snapchat_landscape_mode(
-            getattr(self._config, 'snapchat_landscape_mode', 'crop')
-        )
-        self._composer.set_snapchat_multi_image_mode(
-            getattr(self._config, 'snapchat_multi_image_mode', 'first')
-        )
-        set_snapchat_landscape_mode(self._composer.get_snapchat_landscape_mode())
         layout.addWidget(self._composer)
 
         # Platform selector
@@ -761,7 +749,7 @@ class MainWindow(QMainWindow):
             self._draft_timer.start(self._config.draft_interval * 1000)
 
     def _check_first_run(self):
-        accounts = self._auth_manager.get_accounts()
+        accounts = self._available_accounts()
         if not accounts:
             QTimer.singleShot(100, self._show_setup_wizard)
 
@@ -843,72 +831,12 @@ class MainWindow(QMainWindow):
         """Return True when ffmpeg can convert the video format to MP4 for this platform."""
         return 'MP4' in specs.supported_video_formats
 
-    def _can_auto_convert_image_to_video(
-        self,
-        media_paths: list[Path],
-        media_path: Path,
-        specs,
-    ) -> bool:
-        """Return True when a static image can be converted to MP4 for this platform."""
-        if (
-            not self._can_auto_convert_image_format(media_path)
-            or specs.supports_images
-            or 'MP4' not in specs.supported_video_formats
-        ):
-            return False
-
-        if len(media_paths) == 1:
-            return True
-
-        if specs.platform_name.lower() != 'snapchat':
-            return False
-
-        mode = self._composer.get_snapchat_multi_image_mode()
-        if mode not in {'first', 'slideshow'}:
-            return False
-
-        return all(self._can_auto_convert_image_format(path) for path in media_paths)
-
-    def _is_snapchat_multi_image_conversion_applicable(self, media_paths: list[Path]) -> bool:
-        return (
-            len(media_paths) > 1
-            and all(not self._is_video_file(path) for path in media_paths)
-            and self._composer.get_snapchat_multi_image_mode() in {'first', 'slideshow'}
-            and all(self._can_auto_convert_image_format(path) for path in media_paths)
-        )
-
-    def _populate_snapchat_converted_paths(
-        self, media_paths: list[Path], converted_path: Path
-    ) -> None:
-        count = len(media_paths)
-        processed_paths = self._processed_media.setdefault('snapchat', [])
-        if len(processed_paths) < count:
-            processed_paths.extend([None] * (count - len(processed_paths)))
-        for idx in range(count):
-            processed_paths[idx] = converted_path
-
-    def _get_snapchat_preview_media_paths(self, media_paths: list[Path]) -> list[Path]:
-        processed = self._processed_media.get('snapchat') or []
-        if (
-            self._is_snapchat_multi_image_conversion_applicable(media_paths)
-            and processed
-            and processed[0]
-            and processed[0].exists()
-        ):
-            return [processed[0]]
-        existing_paths: list[Path] = []
-        for path in processed:
-            if path and path.exists():
-                existing_paths.append(path)
-        return existing_paths or media_paths
-
     def _apply_format_restriction(self, media_paths: list[Path]):
         """Disable platforms that don't support any of the attached media formats."""
         restricted = set()
         has_video = False
         has_gif = False
         unsupported_fmts: set[str] = set()
-        has_video_only_image_restriction = False
 
         for media_path in media_paths:
             fmt, is_video = self._detect_media_format(media_path)
@@ -931,12 +859,7 @@ class MainWindow(QMainWindow):
                         restricted.add(account_id)
                         unsupported_fmts.add(fmt_upper)
                 else:
-                    if not specs.supports_images:
-                        if self._can_auto_convert_image_to_video(media_paths, media_path, specs):
-                            continue
-                        restricted.add(account_id)
-                        has_video_only_image_restriction = True
-                    elif fmt_upper not in specs.supported_formats:
+                    if fmt_upper not in specs.supported_formats:
                         if self._can_auto_convert_image_format(media_path):
                             continue
                         restricted.add(account_id)
@@ -952,8 +875,6 @@ class MainWindow(QMainWindow):
                     '\u26a0 Animated GIF attached \u2014 '
                     'only platforms that support GIFs are available.'
                 )
-            elif has_video_only_image_restriction:
-                notice = '\u26a0 Image attached \u2014 some platforms require video uploads.'
             else:
                 fmts = ', '.join(sorted(unsupported_fmts))
                 notice = (
@@ -983,12 +904,7 @@ class MainWindow(QMainWindow):
             if not specs:
                 continue
             # Video attachments: always max 1
-            if platform_id == 'snapchat' and self._is_snapchat_multi_image_conversion_applicable(
-                media_paths
-            ):
-                max_allowed = MAX_MEDIA_ATTACHMENTS
-            else:
-                max_allowed = 1 if has_video else specs.max_media_attachments
+            max_allowed = 1 if has_video else specs.max_media_attachments
             if count > max_allowed:
                 restricted.add(account_id)
 
@@ -1050,7 +966,7 @@ class MainWindow(QMainWindow):
     def _refresh_platform_state_impl(self):
         # Rebuild platforms and selector from current accounts
         self._build_platforms()
-        accounts = self._auth_manager.get_accounts()
+        accounts = self._available_accounts()
         self._platform_selector.set_accounts(accounts)
 
         # Build the account->platform_id map for the composer
@@ -1127,7 +1043,6 @@ class MainWindow(QMainWindow):
         return missing
 
     def _show_media_preview(self, media_paths: list[Path], platforms: list[str]):
-        set_snapchat_landscape_mode(self._composer.get_snapchat_landscape_mode())
         media_paths = media_paths[:MAX_MEDIA_ATTACHMENTS]
         groups = []
         seen = set()
@@ -1147,98 +1062,6 @@ class MainWindow(QMainWindow):
                 cached_paths[idx] if idx < len(cached_paths) else None
                 for idx in range(len(media_paths))
             ]
-
-        snapchat_multi_mode = self._composer.get_snapchat_multi_image_mode()
-        snapchat_multi_conversion = (
-            'snapchat' in groups
-            and self._is_snapchat_multi_image_conversion_applicable(media_paths)
-        )
-        if snapchat_multi_conversion:
-            cached_snapchat = existing.get('snapchat', [None])[0]
-            if cached_snapchat is not None and cached_snapchat.exists():
-                converted_path = cached_snapchat
-            else:
-                snapchat_specs = PLATFORM_SPECS_MAP['snapchat']
-                try:
-                    if snapchat_multi_mode == 'slideshow':
-                        converted_path = convert_images_to_video_slideshow(
-                            media_paths,
-                            snapchat_specs,
-                            snapchat_landscape_mode=self._composer.get_snapchat_landscape_mode(),
-                        )
-                    else:
-                        converted_path = convert_image_to_video(
-                            media_paths[0],
-                            snapchat_specs,
-                            snapchat_landscape_mode=self._composer.get_snapchat_landscape_mode(),
-                        )
-                except Exception as exc:
-                    get_logger().exception(
-                        'Snapchat image-to-video conversion failed',
-                        extra={
-                            'mode': snapchat_multi_mode,
-                            'media_paths': [str(path) for path in media_paths],
-                            'error': str(exc),
-                        },
-                    )
-                    reply = self._show_message_box(
-                        'Media Processing Failed',
-                        'One or more media previews failed to process.\n\n'
-                        'Would you like to send logs to Jas?',
-                        QMessageBox.Icon.Question,
-                        buttons=QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                        default=QMessageBox.StandardButton.No,
-                    )
-                    if reply == QMessageBox.StandardButton.Yes:
-                        self._send_logs()
-                    return
-            self._populate_snapchat_converted_paths(media_paths, converted_path)
-            existing['snapchat'] = [converted_path for _ in range(len(media_paths))]
-
-        # Pre-convert image-to-video only for single-image, video-only platforms.
-        for idx, media_path in enumerate(media_paths):
-            for group in groups:
-                if group == 'snapchat' and snapchat_multi_conversion:
-                    continue
-                specs = PLATFORM_SPECS_MAP.get(group)
-                if not specs:
-                    continue
-                if not self._can_auto_convert_image_to_video(media_paths, media_path, specs):
-                    continue
-                cached_path = existing[group][idx]
-                if cached_path is not None and cached_path.exists():
-                    continue
-                try:
-                    converted_path = convert_image_to_video(
-                        media_path,
-                        specs,
-                        snapchat_landscape_mode=self._composer.get_snapchat_landscape_mode(),
-                    )
-                    processed_paths = self._processed_media.setdefault(group, [])
-                    if idx >= len(processed_paths):
-                        processed_paths.extend([None] * ((idx + 1) - len(processed_paths)))
-                    processed_paths[idx] = converted_path
-                    existing[group][idx] = converted_path
-                except Exception as exc:
-                    get_logger().exception(
-                        'Image-to-video conversion failed',
-                        extra={
-                            'platform': specs.platform_name,
-                            'media_path': str(media_path),
-                            'error': str(exc),
-                        },
-                    )
-                    reply = self._show_message_box(
-                        'Media Processing Failed',
-                        'One or more media previews failed to process.\n\n'
-                        'Would you like to send logs to Jas?',
-                        QMessageBox.Icon.Question,
-                        buttons=QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                        default=QMessageBox.StandardButton.No,
-                    )
-                    if reply == QMessageBox.StandardButton.Yes:
-                        self._send_logs()
-                    return
 
         dialog_input: Path | list[Path] = media_paths[0] if len(media_paths) == 1 else media_paths
         existing_input: dict[str, Path | None] | dict[str, list[Path | None]]
@@ -1284,28 +1107,6 @@ class MainWindow(QMainWindow):
             if reply == QMessageBox.StandardButton.Yes:
                 self._send_logs()
             return
-
-    def _on_snapchat_landscape_mode_changed(self, mode: str):
-        if hasattr(self._config, 'snapchat_landscape_mode'):
-            self._config.snapchat_landscape_mode = mode
-        else:
-            self._config.set('snapchat_landscape_mode', mode)
-        set_snapchat_landscape_mode(mode)
-        if self._composer.get_media_paths():
-            self._cleanup_processed_media()
-            self._auto_save_draft()
-
-    def _on_snapchat_multi_image_mode_changed(self, mode: str):
-        if hasattr(self._config, 'snapchat_multi_image_mode'):
-            self._config.snapchat_multi_image_mode = mode
-        else:
-            self._config.set('snapchat_multi_image_mode', mode)
-        if self._composer.get_media_paths():
-            media_paths = self._composer.get_media_paths()
-            self._cleanup_processed_media()
-            self._apply_format_restriction(media_paths)
-            self._apply_count_restriction(media_paths)
-            self._auto_save_draft()
 
     def _test_connections(self) -> None:
         get_logger().info('User clicked Test Connections')
@@ -1917,13 +1718,10 @@ class MainWindow(QMainWindow):
             for platform in webview_platforms:
                 group = self._get_platform_group(platform.account_id)
                 media_paths: list[Path] | None
-                if group == 'snapchat':
-                    media_paths = self._get_snapchat_preview_media_paths(self._pending_media_paths)
-                else:
-                    processed = self._processed_media.get(group) or []
-                    media_paths = [path for path in processed if path and path.exists()] or None
-                    if not media_paths:
-                        media_paths = self._pending_media_paths or None
+                processed = self._processed_media.get(group) or []
+                media_paths = [path for path in processed if path and path.exists()] or None
+                if not media_paths:
+                    media_paths = self._pending_media_paths or None
                 platform.prepare_post(self._pending_text, media_paths)
 
             # Open WebView panel
@@ -2101,8 +1899,9 @@ class MainWindow(QMainWindow):
             (
                 'This will permanently delete all stored credentials and reset all '
                 'settings to their defaults.\n\n'
-                'WebView sessions (Snapchat, OnlyFans, Fansly, FetLife) will also be '
-                'destroyed and you will need to log in again on every platform.\n\n'
+                'All stored WebView sessions, including any left over from platforms '
+                'GaleFling no longer supports, will be deleted. You will need to log '
+                'in again on every platform.\n\n'
                 'This action cannot be undone. Continue?'
             ),
             QMessageBox.Icon.Warning,
@@ -2114,12 +1913,17 @@ class MainWindow(QMainWindow):
 
         # Evict and destroy all webview profiles
         webprofiles_dir = get_app_data_dir() / 'webprofiles'
+        failed_profiles = []
         if webprofiles_dir.exists():
             for profile_dir in webprofiles_dir.iterdir():
                 if profile_dir.is_dir():
                     BaseWebViewPlatform._evict_profile(profile_dir.name)
-                    with contextlib.suppress(OSError):
+                    try:
                         shutil.rmtree(profile_dir)
+                    except OSError as exc:
+                        failure = f'{profile_dir.name} ({type(exc).__name__})'
+                        failed_profiles.append(failure)
+                        get_logger().warning(f'Could not delete WebView profile {failure}')
 
         # Clear all credentials and reset config
         self._auth_manager.clear_all_credentials()
@@ -2134,10 +1938,14 @@ class MainWindow(QMainWindow):
             )
 
         get_logger().info('Configuration reset to defaults')
+        completion = 'All credentials have been removed and settings reset to defaults.\n\n'
+        if failed_profiles:
+            details = '\n'.join(failed_profiles)
+            completion += f'WebView profile directories remain on disk:\n{details}\n\n'
+        completion += 'Please restart the app or run the Setup Wizard to reconfigure.'
         self._show_message_box(
             'Configuration Reset',
-            'All credentials have been removed and settings reset to defaults.\n\n'
-            'Please restart the app or run the Setup Wizard to reconfigure.',
+            completion,
             QMessageBox.Icon.Information,
         )
 

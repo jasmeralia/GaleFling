@@ -79,7 +79,7 @@ Fansly sessions expire periodically. When your session expires, GaleFling will s
 
 | Constraint | Limit |
 |---|---|
-| Max length | 3000 characters |
+| Max length | 2,048 characters |
 | Text with media | Supported |
 
 ### Mixing images and video

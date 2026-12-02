@@ -52,18 +52,18 @@ def test_post_worker_filters_missing_paths_and_emits_results(tmp_path):
     missing = tmp_path / 'missing.jpg'
 
     twitter = _DummyPlatform()
-    snapchat = _DummyPlatform()
+    fetlife = _DummyPlatform()
 
     worker = PostWorker(
-        platforms={'twitter_1': twitter, 'snapchat_1': snapchat},
+        platforms={'twitter_1': twitter, 'fetlife_1': fetlife},
         text='hello world',
         processed_media={
             'twitter': [existing, missing, None],
-            'snapchat': [missing, None],
+            'fetlife': [missing, None],
         },
         platform_groups={
             'twitter_1': 'twitter',
-            'snapchat_1': 'snapchat',
+            'fetlife_1': 'fetlife',
         },
     )
 
@@ -73,7 +73,7 @@ def test_post_worker_filters_missing_paths_and_emits_results(tmp_path):
     worker.run()
 
     assert twitter.calls == [('hello world', [existing])]
-    assert snapchat.calls == [('hello world', None)]
+    assert fetlife.calls == [('hello world', None)]
     assert emitted == [['posted:1', 'posted:1']]
 
 

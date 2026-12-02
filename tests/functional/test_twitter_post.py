@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from urllib.parse import urlparse
 
 import pytest
 import tweepy
@@ -227,7 +228,10 @@ class TestTwitterTextPost:
         # that state, and no test caught it; the artifact reporter did, by printing
         # 'URL: none reported'.
         assert result.post_url, 'no post_url returned — Results would have no link'
-        assert 'twitter.com/' in result.post_url or 'x.com/' in result.post_url
+        post_url = urlparse(result.post_url)
+        post_host = post_url.hostname
+        assert post_host in {'twitter.com', 'www.twitter.com', 'x.com', 'www.x.com'}
+        assert post_url.path.rstrip('/').endswith(f'/status/{tweet_id}')
 
         _assert_tweet_published(twitter_credentials, tweet_id, text)
         _finish_tweet(twitter_credentials, text, tweet_id, result.post_url)

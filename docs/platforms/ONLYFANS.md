@@ -8,7 +8,7 @@
 > **Why.** Paused 2026-08-16 at Rin's request. OnlyFans and Fansly are both aggressive
 > about detecting and banning automation, and both support scheduled posts — a stronger
 > automation signal than a one-off manual post — which would only increase that
-> exposure. This is a risk decision, not a technical failure: unlike Snapchat, the
+> exposure. This is a risk decision, not a technical failure: the
 > session-import-and-post mechanism described below does actually work.
 >
 > **What was investigated.** GaleFling never offered embedded login for OnlyFans —

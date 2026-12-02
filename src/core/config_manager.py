@@ -13,8 +13,6 @@ DEFAULT_CONFIG = {
     'auto_check_updates': True,
     'allow_prerelease_updates': False,
     'webview_compatibility_mode': False,
-    'snapchat_landscape_mode': 'crop',
-    'snapchat_multi_image_mode': 'first',
     'preview_worker_count': 2,
     'log_upload_endpoint': LOG_UPLOAD_ENDPOINT,
     'log_upload_enabled': True,
@@ -179,30 +177,6 @@ class ConfigManager:
     @webview_compatibility_mode.setter
     def webview_compatibility_mode(self, value: bool) -> None:
         self.set('webview_compatibility_mode', value)
-
-    @property
-    def snapchat_landscape_mode(self) -> str:
-        mode = self._config.get('snapchat_landscape_mode', 'crop')
-        if isinstance(mode, str) and mode in {'crop', 'rotate'}:
-            return mode
-        return 'crop'
-
-    @snapchat_landscape_mode.setter
-    def snapchat_landscape_mode(self, value: str) -> None:
-        mode = value if value in {'crop', 'rotate'} else 'crop'
-        self.set('snapchat_landscape_mode', mode)
-
-    @property
-    def snapchat_multi_image_mode(self) -> str:
-        mode = self._config.get('snapchat_multi_image_mode', 'first')
-        if isinstance(mode, str) and mode in {'first', 'slideshow'}:
-            return mode
-        return 'first'
-
-    @snapchat_multi_image_mode.setter
-    def snapchat_multi_image_mode(self, value: str) -> None:
-        mode = value if value in {'first', 'slideshow'} else 'first'
-        self.set('snapchat_multi_image_mode', mode)
 
     @property
     def preview_worker_count(self) -> int:

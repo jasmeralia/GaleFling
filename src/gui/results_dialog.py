@@ -25,7 +25,6 @@ _ICONS_DIR = Path(__file__).resolve().parent.parent / 'resources' / 'icons'
 _PLATFORM_ALIASES = {
     'twitter': 'twitter',
     'bluesky': 'bluesky',
-    'snapchat': 'snapchat',
     'onlyfans': 'onlyfans',
     'fansly': 'fansly',
     'fetlife': 'fetlife',

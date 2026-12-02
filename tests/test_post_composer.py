@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.core.video_processor import VideoInfo
 from src.gui.post_composer import PostComposer
 from src.utils.constants import MAX_MEDIA_ATTACHMENTS, PLATFORM_SPECS_MAP
 
@@ -22,7 +21,6 @@ def composer(qtbot, monkeypatch):
         {
             'twitter_1': 'twitter',
             'bluesky_1': 'bluesky',
-            'snapchat_1': 'snapchat',
             'fetlife_1': 'fetlife',
         }
     )
@@ -40,44 +38,43 @@ def test_schedule_and_emoji_buttons_are_30px_and_schedule_emits(composer, qtbot)
 
 
 class TestTextWarning:
-    def test_no_warning_without_text(self, composer):
-        """No warning shown when text is empty."""
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
+    def test_no_warning_without_text(self, composer, monkeypatch):
+        """A no-text platform shows no warning when the composer is empty."""
+        monkeypatch.setitem(
+            PLATFORM_SPECS_MAP,
+            'fetlife',
+            dataclasses.replace(PLATFORM_SPECS_MAP['fetlife'], supports_text=False),
+        )
+        composer.set_platform_state(selected=['fetlife_1'], enabled=['fetlife_1'])
         assert composer._text_warning.isHidden()
 
-    def test_warning_shown_for_snapchat_with_text(self, composer):
-        """Warning shown when Snapchat selected and text entered."""
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-        composer.set_text('Hello world')
-        assert not composer._text_warning.isHidden()
-        assert 'Snapchat' in composer._text_warning.text()
-
-    def test_warning_hidden_when_snapchat_deselected(self, composer):
-        """Warning hidden when Snapchat is deselected."""
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-        composer.set_text('Hello world')
-        assert not composer._text_warning.isHidden()
-        # Deselect Snapchat
-        composer.set_platform_state(selected=['twitter_1'], enabled=['twitter_1', 'snapchat_1'])
-        assert composer._text_warning.isHidden()
-
-    def test_warning_hidden_when_text_cleared(self, composer):
-        """Warning hidden when text is cleared."""
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
+    def test_warning_hidden_when_text_cleared(self, composer, monkeypatch):
+        """Generic text warnings disappear when text is cleared."""
+        monkeypatch.setitem(
+            PLATFORM_SPECS_MAP,
+            'fetlife',
+            dataclasses.replace(PLATFORM_SPECS_MAP['fetlife'], supports_text=False),
+        )
+        composer.set_platform_state(selected=['fetlife_1'], enabled=['fetlife_1'])
         composer.set_text('Hello world')
         assert not composer._text_warning.isHidden()
         composer.set_text('')
         assert composer._text_warning.isHidden()
 
-    def test_warning_with_mixed_platforms(self, composer):
-        """Warning shown when Snapchat + other platforms selected."""
+    def test_warning_with_mixed_platforms(self, composer, monkeypatch):
+        """Warning shown when a no-text platform and another platform are selected."""
+        monkeypatch.setitem(
+            PLATFORM_SPECS_MAP,
+            'fetlife',
+            dataclasses.replace(PLATFORM_SPECS_MAP['fetlife'], supports_text=False),
+        )
         composer.set_platform_state(
-            selected=['twitter_1', 'snapchat_1'],
-            enabled=['twitter_1', 'snapchat_1'],
+            selected=['twitter_1', 'fetlife_1'],
+            enabled=['twitter_1', 'fetlife_1'],
         )
         composer.set_text('Hello world')
         assert not composer._text_warning.isHidden()
-        assert 'Snapchat' in composer._text_warning.text()
+        assert 'FetLife' in composer._text_warning.text()
 
     def test_no_warning_for_text_supporting_platforms(self, composer):
         """No warning when only text-supporting platforms are selected."""
@@ -178,11 +175,6 @@ class TestCharacterCounters:
         assert counter.max_length == 280
         assert counter.is_over_limit is False
 
-    def test_no_counter_for_snapchat(self, composer):
-        """Snapchat has no text limit, so no counter."""
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-        assert 'snapchat' not in composer._counter_widgets
-
     def test_counter_removed_when_deselected(self, composer):
         """Counter removed when platform is deselected."""
         composer.set_platform_state(selected=['twitter_1'], enabled=['twitter_1'])
@@ -223,6 +215,21 @@ class TestMultiAttachment:
     def test_get_media_paths_empty(self, composer):
         """Empty by default."""
         assert composer.get_media_paths() == []
+
+    def test_choose_media_refreshes_after_file_picker_selection(
+        self, composer, monkeypatch, tmp_path
+    ):
+        media_path = tmp_path / 'photo.jpg'
+        media_path.write_bytes(b'not a valid image')
+        monkeypatch.setattr(
+            'src.gui.post_composer.QFileDialog.getOpenFileNames',
+            lambda *_args, **_kwargs: ([str(media_path)], ''),
+        )
+
+        composer._choose_media()
+
+        assert composer.get_media_paths() == [media_path]
+        assert len(composer._media_item_rows) == 1
 
     def test_set_media_paths(self, composer):
         """Can set multiple paths."""
@@ -330,94 +337,3 @@ class TestMultiAttachment:
 
         composer.set_count_restriction_notice('')
         assert composer._count_restriction_notice.isHidden()
-
-
-class TestSnapchatLandscapeMode:
-    def test_mode_visible_for_snapchat_single_image(self, composer):
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as f:
-            image = Path(f.name)
-
-        composer.set_media_paths([image])
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-
-        assert composer._snapchat_landscape_row is not None
-        assert not composer._snapchat_landscape_row.isHidden()
-        image.unlink(missing_ok=True)
-
-    def test_mode_visible_for_snapchat_landscape_video(self, composer, monkeypatch):
-        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as f:
-            video = Path(f.name)
-
-        monkeypatch.setattr(
-            'src.core.video_processor.get_video_info',
-            lambda _p: VideoInfo(
-                width=1280,
-                height=720,
-                duration_seconds=10.0,
-                codec='h264',
-                file_size=1024,
-                format_name='mp4',
-            ),
-        )
-
-        composer.set_media_paths([video])
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-
-        assert composer._snapchat_landscape_row is not None
-        assert not composer._snapchat_landscape_row.isHidden()
-        video.unlink(missing_ok=True)
-
-    def test_mode_hidden_for_vertical_video(self, composer, monkeypatch):
-        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False) as f:
-            video = Path(f.name)
-
-        monkeypatch.setattr(
-            'src.core.video_processor.get_video_info',
-            lambda _p: VideoInfo(
-                width=720,
-                height=1280,
-                duration_seconds=10.0,
-                codec='h264',
-                file_size=1024,
-                format_name='mp4',
-            ),
-        )
-
-        composer.set_media_paths([video])
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-
-        assert composer._snapchat_landscape_row is not None
-        assert composer._snapchat_landscape_row.isHidden()
-        video.unlink(missing_ok=True)
-
-    def test_mode_changes_emit_signal(self, composer):
-        seen = []
-        composer.snapchat_landscape_mode_changed.connect(seen.append)
-
-        composer.set_snapchat_landscape_mode('rotate')
-
-        assert composer.get_snapchat_landscape_mode() == 'rotate'
-        assert 'rotate' in seen
-
-    def test_multi_image_mode_visible_for_snapchat_multiple_images(self, composer):
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as f1:
-            p1 = Path(f1.name)
-        with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as f2:
-            p2 = Path(f2.name)
-
-        composer.set_media_paths([p1, p2])
-        composer.set_platform_state(selected=['snapchat_1'], enabled=['snapchat_1'])
-
-        assert composer._snapchat_multi_image_row is not None
-        assert not composer._snapchat_multi_image_row.isHidden()
-        p1.unlink(missing_ok=True)
-        p2.unlink(missing_ok=True)
-
-    def test_multi_image_mode_changes_emit_signal(self, composer):
-        seen = []
-        composer.snapchat_multi_image_mode_changed.connect(seen.append)
-
-        composer.set_snapchat_multi_image_mode('slideshow')
-
-        assert composer.get_snapchat_multi_image_mode() == 'slideshow'
-        assert 'slideshow' in seen

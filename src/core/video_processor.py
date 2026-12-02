@@ -12,19 +12,6 @@ from pathlib import Path
 from src.core.logger import get_logger
 from src.utils.constants import PlatformSpecs
 
-_SNAPCHAT_LANDSCAPE_MODE = 'crop'
-
-
-def _normalize_snapchat_landscape_mode(mode: str) -> str:
-    normalized = mode.strip().lower()
-    return normalized if normalized in {'crop', 'rotate'} else 'crop'
-
-
-def set_snapchat_landscape_mode(mode: str) -> None:
-    """Set runtime Snapchat landscape handling mode ('crop' or 'rotate')."""
-    global _SNAPCHAT_LANDSCAPE_MODE
-    _SNAPCHAT_LANDSCAPE_MODE = _normalize_snapchat_landscape_mode(mode)
-
 
 def get_ffmpeg_path() -> str:
     """Return path to the bundled ffmpeg binary."""
@@ -289,243 +276,10 @@ def validate_video(video_path: Path, specs: PlatformSpecs) -> str | None:
     return None
 
 
-def convert_image_to_video(
-    image_path: Path,
-    specs: PlatformSpecs,
-    duration_seconds: int = 5,
-    progress_cb: Callable[[int], None] | None = None,
-    snapchat_landscape_mode: str | None = None,
-) -> Path:
-    """Convert a static image to an MP4 video for video-only platforms."""
-    logger = get_logger()
-    ffmpeg = get_ffmpeg_path()
-
-    if duration_seconds <= 0:
-        raise ValueError('duration_seconds must be greater than zero')
-
-    max_w, max_h = specs.max_video_dimensions or (1080, 1920)
-    target_w = max_w - (max_w % 2)
-    target_h = max_h - (max_h % 2)
-    snapchat_mode = _normalize_snapchat_landscape_mode(
-        snapchat_landscape_mode or _SNAPCHAT_LANDSCAPE_MODE
-    )
-    is_snapchat = specs.platform_name.lower() == 'snapchat'
-
-    landscape_source = False
-    if is_snapchat:
-        try:
-            from PIL import Image
-
-            with Image.open(image_path) as image:
-                landscape_source = image.width > image.height
-        except Exception:
-            landscape_source = False
-
-    with tempfile.NamedTemporaryFile(
-        suffix=f'_{specs.platform_name.lower()}_img.mp4',
-        delete=False,
-    ) as tmp:
-        output_path = Path(tmp.name)
-
-    if is_snapchat and landscape_source:
-        if snapchat_mode == 'rotate':
-            video_filter = (
-                'transpose=1,'
-                f'scale={target_w}:{target_h}:force_original_aspect_ratio=decrease,'
-                f'pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2,format=yuv420p'
-            )
-        else:
-            video_filter = (
-                f'scale={target_w}:{target_h}:force_original_aspect_ratio=increase,'
-                f'crop={target_w}:{target_h},format=yuv420p'
-            )
-    else:
-        video_filter = (
-            f'scale={target_w}:{target_h}:force_original_aspect_ratio=decrease,'
-            f'pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2,format=yuv420p'
-        )
-
-    cmd = [
-        ffmpeg,
-        '-y',
-        '-loop',
-        '1',
-        '-i',
-        str(image_path),
-        '-t',
-        str(duration_seconds),
-        '-vf',
-        video_filter,
-        '-r',
-        '30',
-        '-c:v',
-        'libx264',
-        '-pix_fmt',
-        'yuv420p',
-        '-an',
-        '-movflags',
-        '+faststart',
-        str(output_path),
-    ]
-
-    logger.info(
-        'Converting static image to video',
-        extra={
-            'platform': specs.platform_name,
-            'image_path': str(image_path),
-            'output_path': str(output_path),
-            'duration_seconds': duration_seconds,
-            'target_dimensions': f'{target_w}x{target_h}',
-        },
-    )
-    _emit_progress(progress_cb, 0)
-
-    result = _run_subprocess(cmd, timeout=120)
-    if result.returncode != 0:
-        output_path.unlink(missing_ok=True)
-        logger.error(
-            'Image-to-video conversion failed',
-            extra={
-                'platform': specs.platform_name,
-                'returncode': result.returncode,
-                'stderr': result.stderr[-500:] if result.stderr else '',
-            },
-        )
-        raise RuntimeError(f'ffmpeg exited with code {result.returncode}')
-
-    _emit_progress(progress_cb, 100)
-    return output_path
-
-
-def convert_images_to_video_slideshow(
-    image_paths: list[Path],
-    specs: PlatformSpecs,
-    image_duration_seconds: float = 2.5,
-    transition_seconds: float = 0.4,
-    progress_cb: Callable[[int], None] | None = None,
-    snapchat_landscape_mode: str | None = None,
-) -> Path:
-    """Convert a list of static images into a single MP4 slideshow."""
-    logger = get_logger()
-    ffmpeg = get_ffmpeg_path()
-
-    if not image_paths:
-        raise ValueError('image_paths cannot be empty')
-    if image_duration_seconds <= 0:
-        raise ValueError('image_duration_seconds must be greater than zero')
-    if transition_seconds < 0:
-        raise ValueError('transition_seconds cannot be negative')
-
-    with tempfile.NamedTemporaryFile(
-        suffix=f'_{specs.platform_name.lower()}_slideshow_raw.mp4',
-        delete=False,
-    ) as tmp:
-        raw_output = Path(tmp.name)
-
-    first_w = first_h = 0
-    try:
-        from PIL import Image
-
-        with Image.open(image_paths[0]) as image:
-            first_w = max(2, image.width - (image.width % 2))
-            first_h = max(2, image.height - (image.height % 2))
-    except Exception as exc:
-        raw_output.unlink(missing_ok=True)
-        raise RuntimeError('Could not read slideshow source image dimensions') from exc
-
-    _emit_progress(progress_cb, 0)
-
-    cmd: list[str] = [ffmpeg, '-y']
-    input_duration = image_duration_seconds + transition_seconds
-    for path in image_paths:
-        cmd.extend(['-loop', '1', '-t', f'{input_duration:.3f}', '-i', str(path)])
-
-    filter_parts: list[str] = []
-    for idx in range(len(image_paths)):
-        filter_parts.append(
-            f'[{idx}:v]scale={first_w}:{first_h}:force_original_aspect_ratio=decrease,'
-            f'pad={first_w}:{first_h}:(ow-iw)/2:(oh-ih)/2,format=yuv420p,setsar=1[v{idx}]'
-        )
-
-    if len(image_paths) == 1:
-        filter_parts.append('[v0]format=yuv420p[outv]')
-        final_label = 'outv'
-    else:
-        filter_parts.append(
-            f'[v0][v1]xfade=transition=fade:duration={transition_seconds:.3f}:'
-            f'offset={image_duration_seconds:.3f}[x1]'
-        )
-        for idx in range(2, len(image_paths)):
-            offset = image_duration_seconds * idx
-            filter_parts.append(
-                f'[x{idx - 1}][v{idx}]xfade=transition=fade:duration={transition_seconds:.3f}:'
-                f'offset={offset:.3f}[x{idx}]'
-            )
-        final_label = f'x{len(image_paths) - 1}'
-
-    cmd.extend(
-        [
-            '-filter_complex',
-            ';'.join(filter_parts),
-            '-map',
-            f'[{final_label}]',
-            '-r',
-            '30',
-            '-c:v',
-            'libx264',
-            '-pix_fmt',
-            'yuv420p',
-            '-an',
-            '-movflags',
-            '+faststart',
-            str(raw_output),
-        ]
-    )
-
-    logger.info(
-        'Converting images to slideshow video',
-        extra={
-            'platform': specs.platform_name,
-            'image_count': len(image_paths),
-            'first_image': str(image_paths[0]),
-            'output_path': str(raw_output),
-            'image_duration_seconds': image_duration_seconds,
-            'transition_seconds': transition_seconds,
-        },
-    )
-
-    result = _run_subprocess(cmd, timeout=300)
-    if result.returncode != 0:
-        raw_output.unlink(missing_ok=True)
-        logger.error(
-            'Image slideshow conversion failed',
-            extra={
-                'platform': specs.platform_name,
-                'returncode': result.returncode,
-                'stderr': result.stderr[-500:] if result.stderr else '',
-            },
-        )
-        raise RuntimeError(f'ffmpeg exited with code {result.returncode}')
-
-    _emit_progress(progress_cb, 65)
-
-    processed = process_video(
-        raw_output,
-        specs,
-        snapchat_landscape_mode=snapchat_landscape_mode,
-    )
-    if processed.path != raw_output:
-        raw_output.unlink(missing_ok=True)
-
-    _emit_progress(progress_cb, 100)
-    return processed.path
-
-
 def process_video(
     video_path: Path,
     specs: PlatformSpecs,
     progress_cb: Callable[[int], None] | None = None,
-    snapchat_landscape_mode: str | None = None,
 ) -> ProcessedVideo:
     """Resize and compress a video to meet platform specs.
 
@@ -563,8 +317,6 @@ def process_video(
         max_dims = specs.max_video_dimensions
         needs_resize = False
         target_w, target_h = original_info.width, original_info.height
-        video_filter: str | None = None
-
         if max_dims:
             max_w, max_h = max_dims
             if target_w > max_w or target_h > max_h:
@@ -575,66 +327,6 @@ def process_video(
         # Ensure even dimensions (required by H.264)
         target_w = target_w - (target_w % 2)
         target_h = target_h - (target_h % 2)
-
-        snapchat_mode = _normalize_snapchat_landscape_mode(
-            snapchat_landscape_mode or _SNAPCHAT_LANDSCAPE_MODE
-        )
-
-        # Snapchat web posting expects portrait framing for landscape sources.
-        if (
-            max_dims
-            and specs.platform_name.lower() == 'snapchat'
-            and original_info.width > original_info.height
-        ):
-            max_w, max_h = max_dims
-            desired_aspect = max_w / max_h
-            orig_w = max(2, original_info.width - (original_info.width % 2))
-            orig_h = max(2, original_info.height - (original_info.height % 2))
-            filters: list[str] = []
-            scale_w, scale_h = orig_w, orig_h
-
-            if snapchat_mode == 'rotate':
-                filters.append('transpose=1')
-                scale_w, scale_h = orig_h, orig_w
-
-                if scale_w > max_w or scale_h > max_h:
-                    ratio = min(max_w / scale_w, max_h / scale_h)
-                    scale_w = int(scale_w * ratio)
-                    scale_h = int(scale_h * ratio)
-                    scale_w = max(2, scale_w - (scale_w % 2))
-                    scale_h = max(2, scale_h - (scale_h % 2))
-                if scale_w != orig_h or scale_h != orig_w:
-                    filters.append(f'scale={scale_w}:{scale_h}')
-            else:
-                current_aspect = orig_w / orig_h
-                crop_w, crop_h = orig_w, orig_h
-                if abs(current_aspect - desired_aspect) > 0.01:
-                    if current_aspect > desired_aspect:
-                        crop_w = int(orig_h * desired_aspect)
-                        crop_h = orig_h
-                    else:
-                        crop_w = orig_w
-                        crop_h = int(orig_w / desired_aspect)
-                    crop_w = max(2, crop_w - (crop_w % 2))
-                    crop_h = max(2, crop_h - (crop_h % 2))
-
-                scale_w, scale_h = crop_w, crop_h
-                if scale_w > max_w or scale_h > max_h:
-                    ratio = min(max_w / scale_w, max_h / scale_h)
-                    scale_w = int(scale_w * ratio)
-                    scale_h = int(scale_h * ratio)
-                    scale_w = max(2, scale_w - (scale_w % 2))
-                    scale_h = max(2, scale_h - (scale_h % 2))
-
-                if crop_w != orig_w or crop_h != orig_h:
-                    filters.append(f'crop={crop_w}:{crop_h}')
-                if scale_w != crop_w or scale_h != crop_h:
-                    filters.append(f'scale={scale_w}:{scale_h}')
-
-            if filters:
-                video_filter = ','.join(filters)
-                needs_resize = True
-                target_w, target_h = scale_w, scale_h
 
         needs_trim = False
         target_duration = original_info.duration_seconds
@@ -704,11 +396,7 @@ def process_video(
                 ]
             )
 
-            if video_filter:
-                cmd.extend(['-vf', video_filter])
-            elif (
-                needs_resize or target_w != original_info.width or target_h != original_info.height
-            ):
+            if needs_resize or target_w != original_info.width or target_h != original_info.height:
                 cmd.extend(['-vf', f'scale={target_w}:{target_h}'])
 
             cmd.extend(

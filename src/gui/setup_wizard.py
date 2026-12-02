@@ -34,7 +34,6 @@ from src.platforms.bluesky import BlueskyPlatform
 from src.platforms.fansly import FanslyPlatform
 from src.platforms.fetlife import FetLifePlatform
 from src.platforms.onlyfans import OnlyFansPlatform
-from src.platforms.snapchat import SnapchatPlatform
 from src.platforms.twitter import TwitterPlatform
 from src.utils import tokens
 from src.utils.constants import PLATFORM_SPECS_MAP, AccountConfig
@@ -44,7 +43,6 @@ _CHECK_SVG_PATH = (
 )
 
 _WEBVIEW_PLATFORM_DEFS: list[tuple[str, str, str]] = [
-    ('snapchat', 'Snapchat', 'snapchat_1'),
     ('onlyfans', 'OnlyFans', 'onlyfans_1'),
     ('fansly', 'Fansly', 'fansly_1'),
     ('fetlife', 'FetLife', 'fetlife_1'),
@@ -974,7 +972,6 @@ class WebViewPlatformSetupPage(QWizardPage):
 
     def _create_platform(self) -> BaseWebViewPlatform | None:
         platform_map = {
-            'snapchat': SnapchatPlatform,
             'onlyfans': OnlyFansPlatform,
             'fansly': FanslyPlatform,
             'fetlife': FetLifePlatform,
@@ -1189,8 +1186,7 @@ class WebViewLoginDialog(QDialog):
         self._status_banner.setText(
             '\u26a0\ufe0f The browser crashed while loading this page '
             f'(exit code: {exit_code}). '
-            'This can happen on Snapchat when the session has expired and the page '
-            'uses unsupported graphics. '
+            'This can happen when the platform page uses unsupported graphics. '
             'Please close this window and re-open the login window to try again.'
         )
         self._status_banner.setStyleSheet(

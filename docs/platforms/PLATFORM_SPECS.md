@@ -11,7 +11,6 @@ Quick reference for all platform limits and capabilities. For credential setup a
 | Instagram | [INSTAGRAM.md](INSTAGRAM.md) | API |
 | Threads | [THREADS.md](THREADS.md) | API |
 | Facebook | [FACEBOOK.md](FACEBOOK.md) | API |
-| Snapchat | [SNAPCHAT.md](SNAPCHAT.md) | WebView — **disabled**, see below |
 | OnlyFans | [ONLYFANS.md](ONLYFANS.md) | WebView — **disabled**, see below |
 | Fansly | [FANSLY.md](FANSLY.md) | WebView — **disabled**, see below |
 | FetLife | [FETLIFE.md](FETLIFE.md) | WebView |
@@ -20,9 +19,7 @@ Quick reference for all platform limits and capabilities. For credential setup a
 
 Platform limits and capabilities are defined in `src/utils/constants.py` (`PlatformSpecs` + `PLATFORM_SPECS_MAP`). The tables below are derived from that file.
 
-> **Snapchat is disabled** (`available=False`) and does not appear in the setup wizard, Settings, or the post composer. Its web app offers no upload control — posting there requires an interactive in-page camera GaleFling cannot drive. Its limits remain listed below for reference and are unchanged. See [SNAPCHAT.md](SNAPCHAT.md).
->
-> **OnlyFans and Fansly are disabled** (`available=False`) and do not appear in the setup wizard, Settings, or the post composer. Unlike Snapchat, this isn't a capability gap — both work technically. They're paused at Rin's request (2026-08-16) because both platforms are aggressive about detecting and banning automation, and both support post scheduling, a stronger automation signal than a one-off manual post. Their limits remain listed below for reference and are unchanged. See [ONLYFANS.md](ONLYFANS.md) and [FANSLY.md](FANSLY.md).
+> **OnlyFans and Fansly are disabled** (`available=False`) and do not appear in the setup wizard, Settings, or the post composer. They're paused at Rin's request (2026-08-16) because both platforms are aggressive about detecting and banning automation, and both support post scheduling, a stronger automation signal than a one-off manual post. Their limits remain listed below for reference and are unchanged. See [ONLYFANS.md](ONLYFANS.md) and [FANSLY.md](FANSLY.md).
 
 ## Account Limits
 
@@ -33,7 +30,6 @@ Platform limits and capabilities are defined in `src/utils/constants.py` (`Platf
 | Instagram | 2 | Graph API OAuth2 |
 | Threads | 2 | Threads OAuth2 (API) |
 | Facebook | 1 | Facebook Login for Business OAuth2 (API) |
-| Snapchat | 2 | Session cookie (WebView) |
 | OnlyFans | 1 | Session cookie (WebView) |
 | Fansly | 1 | Session cookie (WebView) |
 | FetLife | 1 | Session cookie (WebView) |
@@ -47,7 +43,6 @@ Platform limits and capabilities are defined in `src/utils/constants.py` (`Platf
 | Instagram | 1440 × 1440 | 8 MB | JPEG, PNG | 1 |
 | Threads | 1440 × 1440 | 8 MB | JPEG, PNG | 10 |
 | Facebook | 4096 × 4096 | 10 MB | JPEG, PNG | 1 |
-| Snapchat | — | — | — | — (video only) |
 | OnlyFans | 10000 × 10000 | 50 MB | JPEG, PNG, GIF | 40 |
 | Fansly | 4096 × 4096 | 50 MB | JPEG, PNG, WEBP | 4 |
 | FetLife | 4096 × 4096 | 20 MB | JPEG, PNG | 1 |
@@ -61,7 +56,6 @@ Platform limits and capabilities are defined in `src/utils/constants.py` (`Platf
 | Instagram | MP4 | 1920 × 1080 | 100 MB | 60 s |
 | Threads | MP4, MOV | 1920 × 1080 | 1 GB | 300 s |
 | Facebook | MP4, MOV | 1920 × 1080 | 10 GB | — |
-| Snapchat | MP4 | 1080 × 1920 | 50 MB | 60 s |
 | OnlyFans | MP4, MOV, M4V, MPEG, WMV, AVI, WEBM, MKV | 3840 × 2160 | 5120 MB | — |
 | Fansly | MP4, MOV | 3840 × 2160 | 5120 MB | — |
 | FetLife | MP4 | 1920 × 1080 | 500 MB | — |
@@ -75,10 +69,9 @@ Platform limits and capabilities are defined in `src/utils/constants.py` (`Platf
 | Instagram | 2200 chars | Yes | — |
 | Threads | 500 chars | Yes | — |
 | Facebook | 63,206 chars | Yes | — |
-| Snapchat | — | No | Text not supported on web composer |
 | OnlyFans | 1000 chars | Yes | — |
-| Fansly | 3000 chars | Yes | — |
-| FetLife | Unlimited | No | Separate composers for text vs media |
+| Fansly | 2048 chars | Yes | — |
+| FetLife | 690 chars | Yes | Separate composers for text vs media |
 
 ## Behavioral Flags
 
@@ -89,7 +82,6 @@ Platform limits and capabilities are defined in `src/utils/constants.py` (`Platf
 | Instagram | No | Yes | No | No |
 | Threads | No | Yes | No | No |
 | Facebook | No | Yes | No | No |
-| Snapchat | Yes | No (SPA) | No | **Yes (WebGL)** |
 | OnlyFans | Yes | No (SPA) | Yes | No |
 | Fansly | Yes | No (SPA) | Yes | No |
 | FetLife | Yes | Yes | Yes (cookie-only check) | No |
@@ -134,7 +126,6 @@ The specs objects for Threads and Facebook are `META_THREADS_API_SPECS` and
 
 - Platform restrictions are enforced dynamically in the composer and selector.
 - Unsupported static image formats may be auto-converted (e.g. WEBP → JPEG for Bluesky).
-- Single static images attached for Snapchat are auto-converted to MP4 (video-only web path).
 - Threads and Instagram (API path) require media to be staged to S3 before the publish
   API call. This is handled transparently by GaleFling's `MediaStager` component.
 - Facebook Page posting uses the Facebook Pages API and does not require S3 staging,

@@ -6,7 +6,6 @@ from pathlib import Path
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
-    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -247,8 +246,6 @@ class PostComposer(QWidget):
     image_changed = pyqtSignal(object)  # emitted alongside media_changed
     preview_requested = pyqtSignal()
     recent_emoji_changed = pyqtSignal(list)
-    snapchat_landscape_mode_changed = pyqtSignal(str)
-    snapchat_multi_image_mode_changed = pyqtSignal(str)
 
     schedule_requested = pyqtSignal()
 
@@ -264,12 +261,6 @@ class PostComposer(QWidget):
         self._media_item_rows: list[QWidget] = []
         self._format_restriction_notice: QLabel | None = None
         self._count_restriction_notice: QLabel | None = None
-        self._snapchat_landscape_row: QWidget | None = None
-        self._snapchat_landscape_combo: QComboBox | None = None
-        self._snapchat_multi_image_row: QWidget | None = None
-        self._snapchat_multi_image_combo: QComboBox | None = None
-        self._video_landscape_cache: dict[Path, bool] = {}
-        self._image_landscape_cache: dict[Path, bool] = {}
         self._init_ui()
 
     def set_last_image_dir(self, path: str) -> None:
@@ -328,7 +319,7 @@ class PostComposer(QWidget):
         self._counter_layout.addStretch()
         layout.addLayout(self._counter_layout)
 
-        # Snapchat text warning (hidden by default)
+        # Platform text warning (hidden by default)
         self._text_warning = QLabel()
         self._text_warning.setStyleSheet(
             f'color: {tokens.WARNING}; font-size: 12px; font-style: italic; padding: 2px 0;'
@@ -402,44 +393,6 @@ class PostComposer(QWidget):
         self._count_restriction_notice.setVisible(False)
         notice_col.addWidget(self._count_restriction_notice)
 
-        self._snapchat_multi_image_row = QWidget()
-        snapchat_multi_layout = QHBoxLayout(self._snapchat_multi_image_row)
-        snapchat_multi_layout.setContentsMargins(0, 0, 0, 0)
-        snapchat_multi_layout.setSpacing(6)
-        snapchat_multi_layout.addWidget(QLabel('Snapchat multi-image handling:'))
-        self._snapchat_multi_image_combo = QComboBox()
-        self._snapchat_multi_image_combo.setToolTip(
-            'Snapchat accepts only one image per post — choose how to handle multiple'
-        )
-        self._snapchat_multi_image_combo.addItem('Use first image only', 'first')
-        self._snapchat_multi_image_combo.addItem('Create slideshow video', 'slideshow')
-        self._snapchat_multi_image_combo.currentIndexChanged.connect(
-            self._on_snapchat_multi_image_mode_changed
-        )
-        snapchat_multi_layout.addWidget(self._snapchat_multi_image_combo)
-        snapchat_multi_layout.addStretch()
-        self._snapchat_multi_image_row.setVisible(False)
-        notice_col.addWidget(self._snapchat_multi_image_row)
-
-        self._snapchat_landscape_row = QWidget()
-        snapchat_mode_layout = QHBoxLayout(self._snapchat_landscape_row)
-        snapchat_mode_layout.setContentsMargins(0, 0, 0, 0)
-        snapchat_mode_layout.setSpacing(6)
-        snapchat_mode_layout.addWidget(QLabel('Snapchat landscape handling:'))
-        self._snapchat_landscape_combo = QComboBox()
-        self._snapchat_landscape_combo.setToolTip(
-            'Snapchat expects vertical media — choose how to handle a landscape attachment'
-        )
-        self._snapchat_landscape_combo.addItem('Crop to vertical', 'crop')
-        self._snapchat_landscape_combo.addItem('Rotate to vertical', 'rotate')
-        self._snapchat_landscape_combo.currentIndexChanged.connect(
-            self._on_snapchat_landscape_mode_changed
-        )
-        snapchat_mode_layout.addWidget(self._snapchat_landscape_combo)
-        snapchat_mode_layout.addStretch()
-        self._snapchat_landscape_row.setVisible(False)
-        notice_col.addWidget(self._snapchat_landscape_row)
-
         notice_col.addStretch()
         media_body.addLayout(notice_col, 1)
 
@@ -456,7 +409,6 @@ class PostComposer(QWidget):
         has_targets = bool(self._enabled_platforms and self._selected_platforms)
         self._update_add_btn_state()
         self._preview_btn.setEnabled(bool(self._media_paths and has_targets))
-        self._update_snapchat_landscape_mode_visibility()
         self._update_counters()
 
     def _update_add_btn_state(self) -> None:
@@ -598,8 +550,6 @@ class PostComposer(QWidget):
 
         if self._media_paths:
             self._last_image_dir = str(self._media_paths[-1].parent)
-        self._video_landscape_cache.clear()
-        self._image_landscape_cache.clear()
 
         self._refresh_media_list()
         self._emit_media_changed()
@@ -608,15 +558,11 @@ class PostComposer(QWidget):
         """Remove a single media attachment by index."""
         if 0 <= index < len(self._media_paths):
             self._media_paths.pop(index)
-        self._video_landscape_cache.clear()
-        self._image_landscape_cache.clear()
         self._refresh_media_list()
         self._emit_media_changed()
 
     def _clear_all_media(self):
         self._media_paths.clear()
-        self._video_landscape_cache.clear()
-        self._image_landscape_cache.clear()
         self._refresh_media_list()
         self._emit_media_changed()
 
@@ -625,7 +571,6 @@ class PostComposer(QWidget):
         self._clear_btn.setEnabled(bool(self._media_paths))
         self._preview_btn.setEnabled(bool(self._media_paths and has_targets))
         self._update_add_btn_state()
-        self._update_snapchat_landscape_mode_visibility()
         self.media_changed.emit(list(self._media_paths))
         # Emit on legacy signal for backward compat
         self.image_changed.emit(self._media_paths[0] if self._media_paths else None)
@@ -659,54 +604,18 @@ class PostComposer(QWidget):
         """Return all attached media paths."""
         return list(self._media_paths)
 
-    def get_snapchat_landscape_mode(self) -> str:
-        if self._snapchat_landscape_combo is None:
-            return 'crop'
-        mode = self._snapchat_landscape_combo.currentData()
-        if isinstance(mode, str) and mode in {'crop', 'rotate'}:
-            return mode
-        return 'crop'
-
-    def set_snapchat_landscape_mode(self, mode: str) -> None:
-        if self._snapchat_landscape_combo is None:
-            return
-        normalized = mode if mode in {'crop', 'rotate'} else 'crop'
-        index = self._snapchat_landscape_combo.findData(normalized)
-        if index >= 0:
-            self._snapchat_landscape_combo.setCurrentIndex(index)
-
-    def get_snapchat_multi_image_mode(self) -> str:
-        if self._snapchat_multi_image_combo is None:
-            return 'first'
-        mode = self._snapchat_multi_image_combo.currentData()
-        if isinstance(mode, str) and mode in {'first', 'slideshow'}:
-            return mode
-        return 'first'
-
-    def set_snapchat_multi_image_mode(self, mode: str) -> None:
-        if self._snapchat_multi_image_combo is None:
-            return
-        normalized = mode if mode in {'first', 'slideshow'} else 'first'
-        index = self._snapchat_multi_image_combo.findData(normalized)
-        if index >= 0:
-            self._snapchat_multi_image_combo.setCurrentIndex(index)
-
     def set_image_path(self, path: Path | None):
         """Set a single media path (backward compat)."""
         if path and path.exists():
             self._media_paths = [path]
         else:
             self._media_paths = []
-        self._video_landscape_cache.clear()
-        self._image_landscape_cache.clear()
         self._refresh_media_list()
         self._emit_media_changed()
 
     def set_media_paths(self, paths: list[Path]):
         """Set multiple media paths."""
         self._media_paths = [p for p in paths if p.exists()][:MAX_MEDIA_ATTACHMENTS]
-        self._video_landscape_cache.clear()
-        self._image_landscape_cache.clear()
         self._refresh_media_list()
         self._emit_media_changed()
 
@@ -729,80 +638,3 @@ class PostComposer(QWidget):
     # Kept for backward compat with draft save/restore
     def _clear_image(self):
         self._clear_all_media()
-
-    def _is_snapchat_selected(self) -> bool:
-        for account_id in self._selected_platforms & self._enabled_platforms:
-            platform_id = self._account_platform_map.get(account_id, account_id)
-            if platform_id == 'snapchat':
-                return True
-        return False
-
-    def _is_landscape_video(self, video_path: Path) -> bool:
-        if video_path in self._video_landscape_cache:
-            return self._video_landscape_cache[video_path]
-        try:
-            from src.core.video_processor import get_video_info
-
-            info = get_video_info(video_path)
-            landscape = info.width > info.height
-        except Exception:
-            landscape = False
-        self._video_landscape_cache[video_path] = landscape
-        return landscape
-
-    def _is_landscape_image(self, image_path: Path) -> bool:
-        if image_path in self._image_landscape_cache:
-            return self._image_landscape_cache[image_path]
-        try:
-            from PIL import Image
-
-            with Image.open(image_path) as img:
-                landscape = img.width > img.height
-        except Exception:
-            landscape = False
-        self._image_landscape_cache[image_path] = landscape
-        return landscape
-
-    def _update_snapchat_landscape_mode_visibility(self) -> None:
-        if self._snapchat_landscape_row is None:
-            return
-        if self._snapchat_multi_image_row is None:
-            return
-
-        self._snapchat_landscape_row.setVisible(False)
-        self._snapchat_multi_image_row.setVisible(False)
-
-        if not self._media_paths:
-            return
-
-        if not self._is_snapchat_selected():
-            return
-
-        has_video = any(p.suffix.lower() in VIDEO_EXTENSIONS for p in self._media_paths)
-        if has_video:
-            if len(self._media_paths) != 1:
-                return
-            media_path = self._media_paths[0]
-            if media_path.suffix.lower() not in VIDEO_EXTENSIONS:
-                return
-            self._snapchat_landscape_row.setVisible(self._is_landscape_video(media_path))
-            return
-
-        if len(self._media_paths) > 1:
-            self._snapchat_multi_image_row.setVisible(True)
-            self._snapchat_landscape_row.setVisible(True)
-            return
-
-        media_path = self._media_paths[0]
-        if media_path.suffix.lower() in VIDEO_EXTENSIONS:
-            self._snapchat_landscape_row.setVisible(False)
-            return
-
-        self._snapchat_landscape_row.setVisible(True)
-
-    def _on_snapchat_landscape_mode_changed(self, _index: int) -> None:
-        self.snapchat_landscape_mode_changed.emit(self.get_snapchat_landscape_mode())
-
-    def _on_snapchat_multi_image_mode_changed(self, _index: int) -> None:
-        self._update_snapchat_landscape_mode_visibility()
-        self.snapchat_multi_image_mode_changed.emit(self.get_snapchat_multi_image_mode())

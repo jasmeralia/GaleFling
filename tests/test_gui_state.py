@@ -169,6 +169,22 @@ def test_platform_selector_sorts_by_platform_then_profile(qtbot):
     ]
 
 
+def test_platform_selector_ignores_accounts_for_unknown_platforms(qtbot):
+    selector = PlatformSelector()
+    qtbot.addWidget(selector)
+    selector.set_accounts(
+        [
+            AccountConfig(platform_id='twitter', account_id='twitter_1', profile_name='jas'),
+            AccountConfig(
+                platform_id='snapchat', account_id='snapchat_1', profile_name='legacyuser'
+            ),
+        ]
+    )
+
+    assert list(selector._checkboxes) == ['twitter_1']
+    assert 'snapchat_1' not in selector._rows
+
+
 def test_platform_selector_resorts_when_profile_updates(qtbot):
     selector = PlatformSelector()
     qtbot.addWidget(selector)

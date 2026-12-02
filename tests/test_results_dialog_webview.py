@@ -49,7 +49,7 @@ def test_webview_not_confirmed(qtbot):
     results = [
         PostResult(
             success=False,
-            platform='Snapchat',
+            platform='FetLife',
             post_url=None,
             url_captured=False,
             user_confirmed=False,
@@ -125,7 +125,7 @@ def test_webview_error_codes(qtbot):
     results = [
         PostResult(
             success=False,
-            platform='Snapchat',
+            platform='FetLife',
             error_code='WV-LOAD-FAILED',
             error_message='Could not load platform website.',
         ),

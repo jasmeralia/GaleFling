@@ -20,12 +20,9 @@
 4. Iterate compression settings when output remains too large.
 5. Skip re-encode when source already satisfies platform requirements.
 
-## Snapchat-Specific Conversions
-- Single static image can be converted to MP4.
-- Multi-image flow can use:
-  - first image only
-  - slideshow conversion
-- Landscape handling supports crop/rotate behavior where applicable.
+Image processing is driven by each active platform's declared format, size, and
+dimension limits. There are no platform-specific image-to-video or portrait
+reframing controls.
 
 ## Preview Behavior
 - Preview tabs show platform-specific processed outputs.
@@ -36,4 +33,4 @@
 Composer + platform selector show dynamic notices for:
 - unsupported format
 - attachment-count limits
-- video-only platform constraints
+- platform image or video capability limits

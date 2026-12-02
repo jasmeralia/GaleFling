@@ -34,9 +34,8 @@ that call `mutating_post_text()` or `mutating_post_tag()`:
 - `tests/functional/test_webview_fetlife.py`
 
 **Do not touch** `tests/functional/test_webview_onlyfans.py` (no mutating
-tests exist there; OnlyFans functional coverage is out of scope generally)
-or `tests/functional/test_webview_snapchat.py` (module carries
-`disabled_platform`, no mutating tests exist there).
+tests exist there; OnlyFans functional coverage is out of scope generally).
+Snapchat's functional module was removed with platform support.
 
 Do not touch any non-mutating test in these 7 files, and do not touch any
 length/character-cap test (`test_status_composer_cap_agrees_with_specs`,
